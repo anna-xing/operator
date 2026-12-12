@@ -15,21 +15,23 @@ const tabTitle = "Watcher"
 
 const (
 	sectionPause = iota
-	sectionSuggestions
+	sectionTodos
 )
 
-type suggestionRow struct{ suggestion }
+type todoRow struct{ todo }
 
-func (row suggestionRow) Key() string { return "suggestion-" + row.action + "-" + row.url }
+func (row todoRow) Key() string { return "todo-" + row.ID }
 
 type pausedRow struct{ since time.Time }
 
 func (pausedRow) Key() string { return "paused" }
 
 type watcherBoard struct {
-	loop        *turnLoop
-	suggestions *suggestionBook
-	readOnly    func(name string) bool
+	loop               *turnLoop
+	todos              *todoBook
+	readOnly           func(name string) bool
+	publish            func(events ...plugin.Event)
+	pullRequestPrefill func(url string) string
 }
 
 func (board *watcherBoard) load() ([]plugin.Row, error) {
@@ -37,8 +39,8 @@ func (board *watcherBoard) load() ([]plugin.Row, error) {
 	if paused, since := board.loop.pauseState(); paused {
 		rows = append(rows, pausedRow{since: since})
 	}
-	for _, advice := range board.suggestions.all() {
-		rows = append(rows, suggestionRow{advice})
+	for _, open := range board.todos.all() {
+		rows = append(rows, todoRow{open})
 	}
 	return rows, nil
 }
@@ -48,7 +50,7 @@ func section(row plugin.Row) int {
 	case pausedRow:
 		return sectionPause
 	}
-	return sectionSuggestions
+	return sectionTodos
 }
 
 func (board *watcherBoard) chatSpec() plugin.Board {
@@ -63,28 +65,28 @@ func (board *watcherBoard) chatSpec() plugin.Board {
 	}
 }
 
-func (board *watcherBoard) suggestionsSpec() plugin.Board {
+func (board *watcherBoard) todosSpec() plugin.Board {
 	return plugin.Board{
 		Name:    BoardName,
-		Title:   "Suggestions",
+		Title:   "To-dos",
 		Tab:     tabTitle,
 		Weight:  1,
-		RowNoun: "suggestions",
+		RowNoun: "to-dos",
 		Load:    board.load,
 		Section: section,
 		Columns: []plugin.Column{
 			{Header: "Time", Cell: func(row plugin.Row, _ any) []ui.Segment {
-				return ui.PlainSegments(timeOf(row).Local().Format("15:04:05"))
+				return ui.PlainSegments(eventTime(timeOf(row), time.Now()))
 			}},
 			{Header: "Pull request", MaxWidth: 40, Cell: func(row plugin.Row, _ any) []ui.Segment {
-				if row, isSuggestion := row.(suggestionRow); isSuggestion {
-					return ui.PlainSegments(row.label)
+				if row, isTodo := row.(todoRow); isTodo {
+					return ui.PlainSegments(row.Label)
 				}
 				return nil
 			}},
-			{Header: "Summary", Wrap: true, Cell: func(row plugin.Row, _ any) []ui.Segment {
-				if row, isSuggestion := row.(suggestionRow); isSuggestion {
-					return ui.PlainSegments(row.summary())
+			{Header: "To-do", Wrap: true, Cell: func(row plugin.Row, _ any) []ui.Segment {
+				if row, isTodo := row.(todoRow); isTodo {
+					return ui.PlainSegments(row.Title)
 				}
 				return ui.PlainSegments("Paused: events keep queueing and no turn starts. Press p to resume.")
 			}},
@@ -97,32 +99,59 @@ func (board *watcherBoard) suggestionsSpec() plugin.Board {
 				}
 				return plugin.Effect{Notice: "Watcher resumed", Refresh: true, Then: wakeChat}
 			}},
-			{Key: "x", Label: "dismiss", Applies: func(selection plugin.Selection) bool {
-				_, isSuggestion := selection.Row.(suggestionRow)
-				return isSuggestion
-			}, Run: func(selection plugin.Selection) plugin.Effect {
-				advice := selection.Row.(suggestionRow)
-				board.suggestions.remove(advice.url, advice.action)
-				return plugin.Effect{Notice: "Suggestion dismissed", Refresh: true}
-			}},
+			{Key: "x", Label: "done", Applies: isTodoRow, Run: board.markDone},
+			board.messageAboutTodo(),
 		},
 	}
 }
 
 func timeOf(row plugin.Row) time.Time {
 	switch row := row.(type) {
-	case suggestionRow:
-		return row.madeAt
+	case todoRow:
+		return row.RaisedAt
 	case pausedRow:
 		return row.since
 	}
 	return time.Time{}
 }
 
+func isTodoRow(selection plugin.Selection) bool {
+	_, isTodo := selection.Row.(todoRow)
+	return isTodo
+}
+
 func (board *watcherBoard) view(selection plugin.Selection) plugin.Effect {
 	switch row := selection.Row.(type) {
-	case suggestionRow:
-		return plugin.Effect{Screen: newDetailScreen(selection, suggestionDetail([]suggestion{row.suggestion}))}
+	case todoRow:
+		return plugin.Effect{Screen: newDetailScreen(selection, todoDetail([]todo{row.todo}))}
 	}
 	return plugin.Effect{}
+}
+
+func (board *watcherBoard) markDone(selection plugin.Selection) plugin.Effect {
+	row := selection.Row.(todoRow)
+	done, found, err := board.todos.remove(row.ID)
+	if err != nil {
+		return plugin.Effect{Notice: err.Error()}
+	}
+	if !found {
+		return plugin.Effect{Notice: "The to-do is already gone", Refresh: true}
+	}
+	event := todoEvent(done, eventTodoDone, done.Title)
+	event.Detail = done.Detail
+	board.publish(event)
+	return plugin.Effect{Notice: "To-do done", Refresh: true}
+}
+
+func (board *watcherBoard) messageAboutTodo() plugin.Action {
+	action := messageAction(board.loop, func(row plugin.Row) string {
+		about := row.(todoRow)
+		opening := "About to-do " + about.ID + ": " + about.Title + "\n"
+		if about.PullRequest != "" && board.pullRequestPrefill != nil {
+			opening += board.pullRequestPrefill(about.PullRequest)
+		}
+		return opening
+	})
+	action.Applies = isTodoRow
+	return action
 }

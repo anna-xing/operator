@@ -129,7 +129,7 @@ func TestWatcherWakesOnlyForEventsItDoesNotIgnoreAndNeverForItsOwn(t *testing.T)
 	ignored := []plugin.Event{
 		pullRequestEvent(pullrequests.EventOpened, "acme/storefront#3: opened"),
 		{Board: pluginName, Kind: eventTurn, Summary: "Nothing to do"},
-		{Board: pluginName, Kind: eventSuggested, Summary: "Suggested a merge"},
+		{Board: pluginName, Kind: eventTodo, Summary: "Raised a to-do"},
 		{Board: "workflows:CI", Kind: "run_started", Summary: "CI started"},
 		{Board: "workflows:Lint", Kind: "run_failed", Summary: "Lint failed"},
 		pullRequestEvent(pullrequests.EventClosed, "acme/storefront#4: closed"),
@@ -376,7 +376,7 @@ func TestQueueKeepsTheNewestEventsAndCountsTheDroppedOnes(t *testing.T) {
 func TestPromptSaysHowManyEventsWereDropped(t *testing.T) {
 	fixture := newHarness(t, 30)
 
-	prompt := promptFor(fixture.start, []plugin.Event{replyEvent("a reply.")}, nil, 5)
+	prompt := promptFor(fixture.start, []plugin.Event{replyEvent("a reply.")}, nil, 5, nil)
 
 	if !strings.Contains(prompt, "5 older events were dropped") {
 		t.Fatalf("prompt = %q", prompt)
@@ -390,12 +390,29 @@ func TestPromptGivesTheDateOfAnEventFromAnotherDayOnly(t *testing.T) {
 	earlier := replyEvent("a reply from the day before.")
 	earlier.Time = fixture.start.Add(-24 * time.Hour)
 
-	prompt := promptFor(fixture.start, []plugin.Event{sameDay, earlier}, nil, 0)
+	prompt := promptFor(fixture.start, []plugin.Event{sameDay, earlier}, nil, 0, nil)
 
 	if expected := sameDay.Time.Local().Format("15:04:05") + " " + sameDay.Kind; !strings.Contains(prompt, "\n"+expected) {
 		t.Fatalf("prompt lacks the time alone for the same-day event %q:\n%s", expected, prompt)
 	}
 	if expected := earlier.Time.Local().Format("2006-01-02 15:04:05") + " " + earlier.Kind; !strings.Contains(prompt, "\n"+expected) {
 		t.Fatalf("prompt lacks the date for the earlier event %q:\n%s", expected, prompt)
+	}
+}
+
+func TestPromptListsTheOpenTodosWithTheirIdAndPullRequestLabel(t *testing.T) {
+	fixture := newHarness(t, 30)
+	onPullRequest := todo{ID: "t7", Title: "Answer the question on the sign-in form", Label: "storefront #1"}
+	onNothing := todo{ID: "t8", Title: "Check the deploy window"}
+
+	prompt := promptFor(fixture.start, []plugin.Event{replyEvent("a reply.")}, nil, 0, []todo{onPullRequest, onNothing})
+
+	for _, expected := range []string{
+		"Your open to-dos for the user:\n" + onPullRequest.ID + " [" + onPullRequest.Label + "] " + onPullRequest.Title + "\n",
+		onNothing.ID + " " + onNothing.Title + "\n",
+	} {
+		if !strings.Contains(prompt, expected) {
+			t.Fatalf("prompt lacks %q:\n%s", expected, prompt)
+		}
 	}
 }

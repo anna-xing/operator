@@ -282,6 +282,7 @@ func hostWithWatcher(t *testing.T, extra string, others ...plugin.Plugin) (*plug
 	for index, name := range names {
 		quoted[index] = fmt.Sprintf("%q", name)
 	}
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	text := "plugins = [" + strings.Join(quoted, ", ") + "]\n" + extra
 	return plugin.NewHost("config.toml", configtest.Load(t, text), append(plugin.Registered(), others...))
 }

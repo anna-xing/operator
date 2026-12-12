@@ -14,10 +14,12 @@ import (
 )
 
 const (
-	eventTurn      = "watcher_turn"
-	eventFailed    = "watcher_failed"
-	eventPaused    = "watcher_paused"
-	eventSuggested = "watcher_suggested"
+	eventTurn         = "watcher_turn"
+	eventFailed       = "watcher_failed"
+	eventPaused       = "watcher_paused"
+	eventTodo         = "watcher_todo"
+	eventTodoResolved = "watcher_todo_resolved"
+	eventTodoDone     = "watcher_todo_done"
 )
 
 var settleDelay = 30 * time.Second
@@ -33,7 +35,7 @@ const maxQueuedEvents = 200
 var turnTimeLimit = 10 * time.Minute
 
 func (loop *turnLoop) isInteresting(event plugin.Event) bool {
-	if event.Board == pluginName {
+	if event.Board == pluginName && event.Kind != eventTodoDone {
 		return false
 	}
 	return !slices.ContainsFunc(loop.ignoredEvents, func(ignored ignoredEvent) bool { return ignored.matches(event) })
@@ -49,6 +51,7 @@ type turnLoop struct {
 	settleCeiling   time.Duration
 	ignoredEvents   []ignoredEvent
 	inScope         func(event plugin.Event) bool
+	openTodos       func() []todo
 	stop            chan struct{}
 	started         sync.Once
 	quit            context.Context
@@ -349,7 +352,11 @@ func (loop *turnLoop) runTurn(events []plugin.Event, messages []string, droppedE
 	defer loop.endTurn()
 	ctx, cancel := context.WithTimeout(loop.quit, turnTimeLimit)
 	defer cancel()
-	reply, err := loop.provider.Wake(ctx, promptFor(now, events, messages, droppedEvents))
+	var open []todo
+	if loop.openTodos != nil {
+		open = loop.openTodos()
+	}
+	reply, err := loop.provider.Wake(ctx, promptFor(now, events, messages, droppedEvents, open))
 	if err != nil {
 		if loop.quit.Err() != nil {
 			loop.abandonTurn()

@@ -357,8 +357,8 @@ repositories = ["your-organization/your-repository"]
 # Only read when "watcher" is in the plugins list above. Needs [mcp] address above, because the
 # watcher reads the board through prs's tools. It wakes an agent when a pull request's CI fails, a
 # conflict appears, or changes are requested, to message the session working on it, and to turn on
-# auto-merge for your approved pull requests. It never marks a pull request ready or merges it; it
-# suggests those on its own tab, and you act on them with the pull request board's keys.
+# auto-merge for your approved pull requests. It never marks a pull request ready or merges it; when
+# you have to decide or do something, it raises a to-do on its own tab, which is saved across restarts.
 # [watcher]
 # Where the agent comes from. Only "claude" is supported today; it uses the login of claude.
 # provider = "claude"
@@ -374,7 +374,8 @@ repositories = ["your-organization/your-repository"]
 # The watcher wakes for every event that boards and plugins report, except its own and those listed
 # here. Each entry is a table with a board, a kind, or both; a missing one matches everything. The
 # default ignores a pull request opening, leaving, and closing. Setting it replaces the default, and an
-# empty list ignores nothing.
+# empty list ignores nothing. The watcher's to-dos report watcher_todo, watcher_todo_resolved, and
+# watcher_todo_done, and only watcher_todo_done wakes it.
 # ignored_events = [
 #   { board = "pull_requests", kind = "opened" },
 #   { board = "pull_requests", kind = "left" },

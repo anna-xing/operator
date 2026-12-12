@@ -187,7 +187,7 @@ func (screen *chatScreen) conversationLines(state conversation) []string {
 		entries = append(entries, []string{ui.DimStyle.Render("Watcher is working…")})
 	}
 	if state.paused {
-		entries = append(entries, []string{ui.DimStyle.Render("Paused: messages wait until you resume with p in the suggestions list.")})
+		entries = append(entries, []string{ui.DimStyle.Render("Paused: messages wait until you resume with p in the to-dos list.")})
 	}
 	if len(entries) == 0 {
 		return []string{ui.DimStyle.Render("No conversation yet. Press enter to type a message.")}

@@ -148,7 +148,7 @@ The State column uses these marks:
 | ⏩ | Auto-merge enabled |
 | 💥 | Merge conflicts with the base branch |
 | 🟢 / 🔴 / 🟡 | CI passing / failing / running |
-| 💡 | The watcher suggests marking it ready or merging it. Needs `watcher`. |
+| ☐ | The watcher raised a to-do about it. Needs `watcher`. |
 
 The board's Branch column shows each pull request's head branch, and the Base column the branch it merges into.
 
@@ -458,7 +458,8 @@ The tools:
 | `list_sessions` | The live agent sessions, with the pull requests and the `.apl` documents each has mentioned. Needs `agent_sessions`. |
 | `message_session` | Sends a message to a session by its id. Needs `agent_sessions`. |
 | `start_session` | Opens a new terminal tab with a session in the checkout of a pull request (in `agent_tiers`), an apl document, or a repository, when no live session works on it. Needs `agent_sessions` and its `window_command`. |
-| `suggest` | Suggests that you mark a pull request ready or merge it, with a reason. Needs `watcher`. |
+| `add_todo` | Raises a to-do for something only you can do or decide, with a title and a detail, and optionally the pull request (in `[watcher] tiers`) it is about. Passing the `id` of an open to-do updates it. Needs `watcher`. |
+| `resolve_todo` | Removes an open to-do, with a one-sentence reason. Needs `watcher`. |
 | `search_events` | Searches the history of board events kept on disk, newest first, by words in the summary or detail, board, kind, a start time (`since`, RFC 3339), and `limit` (default 50, at most 500). Needs `events`. |
 | `list_workflows` | The workflows that can be started by hand in the configured repositories, with their inputs and whether agents may start them. Needs `workflows`. |
 | `start_workflow` | Starts a manual run of a workflow, on a branch and with inputs. It only starts the workflows listed in `[workflows] agent_workflows`, and refuses any other. Needs `workflows`. |
@@ -495,23 +496,26 @@ What it does on its own:
 - When a session answers with `reply`, it reads the answer and decides whether anything else needs doing.
 - It only acts on pull requests in its tiers, which `[watcher] tiers` sets, and only reads the rest.
 
-What it never does: mark a pull request ready for review, or merge one. `prs` has no tool for
-either, and the agent is told to leave them to you. When a pull request looks ready for either, it
-calls the `suggest` tool with a one-sentence reason. A suggestion shows as a 💡 in the pull
-request's State column and as a row on the Watcher board, and you act on it with the pull request
-board's own keys, `d` to mark it ready and `m` to merge. A suggestion clears itself when anything
-happens to that pull request, including it leaving the board, and a new suggestion for the same pull
-request and action replaces the old one. On the pull request board, `w` opens the suggestions for
-the selected pull request with their reasons; the key is only offered while there is one. `C` writes
-a message about the selected pull request in your editor, opened on the same few lines as `c` does
-for a session, and queues it for the watcher, which reads it on its next turn; saving it unchanged
-sends nothing. It works for any pull request, whether or not a session works on it, and on the plans
-board with the lines that name the document, which the watcher reads with `read_document`.
+What it never does: mark a pull request ready for review, merge one, turn off auto-merge, or request
+reviewers. `prs` has no tool for any of them, and the agent is told to leave them to you. When you have
+to decide or do something, such as a question that a session passes up, a manual step after a merge or
+deploy, or one of those actions, it calls the `add_todo` tool with a title and a detail that carries the
+steps or the question. It raises a to-do for marking ready or merging only when there is a reason beyond
+passing CI or an approval, such as an order to merge in or a timing window. A to-do shows as a row on the
+Watcher board and as a ☐ in the pull request's To-do column, and it stays until you mark it done or the
+watcher resolves it with `resolve_todo`, because the events show you did it or it no longer applies.
+Each turn's prompt lists the open to-dos, so the watcher updates one instead of raising a second. To-dos
+are saved in a file in `$XDG_STATE_HOME/prs` (or `~/.local/state/prs`), so they survive restarting `prs`. On
+the pull request board, `w` opens the to-dos for the selected pull request; the key is only offered while
+there is one. `C` writes a message about the selected pull request in your editor, opened on the same few
+lines as `c` does for a session, and queues it for the watcher, which reads it on its next turn; saving
+it unchanged sends nothing. It works for any pull request, whether or not a session works on it, and on
+the plans board with the lines that name the document, which the watcher reads with `read_document`.
 
 Its scope is `[watcher] tiers`, by default your own pull requests. `[pull_requests] agent_tiers` is
 the hard limit for every agent, so a tier listed in `tiers` that `agent_tiers` lacks can be read and
-suggested for but not changed. A pull request outside `tiers` is only read, an event about it does
-not wake the watcher, and `suggest` refuses it. The agent is told the tiers, and told that enabling
+raised to-dos for but not changed. A pull request outside `tiers` is only read, an event about it does
+not wake the watcher, and `add_todo` refuses it. The agent is told the tiers, and told that enabling
 auto-merge also needs `agents_may_change` to be true. `effort`, when set, is passed to `claude` as
 `--effort`. `instructions_file` names a file of more instructions, placed after the watcher's own
 and before `instructions`. A leading `~` is your home directory and a relative path is from the
@@ -519,7 +523,7 @@ directory of the configuration file. It must exist at startup and is read again 
 every turn, so an edit applies to the next turn, and a turn fails if the file cannot be read then.
 
 The watcher wakes on every event that boards and plugins report, such as workflow runs and a
-session's reply, except its own and those `ignored_events` lists. Each entry is a table with a
+session's reply, except its own (other than a done to-do) and those `ignored_events` lists. Each entry is a table with a
 `board`, a `kind`, or both; a missing one matches everything. By default it ignores a pull request
 opening, leaving, and closing without a merge. Setting `ignored_events` replaces that list, and an
 empty list ignores nothing. A pull request event wakes the watcher only while its pull request is in
@@ -529,31 +533,35 @@ event, then starts one turn with everything that arrived. If events keep arrivin
 turn after 2 minutes anyway. It runs one turn at a time and holds events that arrive during a turn
 for the next. `max_turns_per_hour` limits how many turns start in an hour; at the limit it says on
 the Events board when the next turn may run. Each turn's result appears there too, as a
-`watcher_turn` event with the agent's summary, or a `watcher_failed` event with the error. Add the
-`events` plugin to see them.
+`watcher_turn` event with the agent's summary, or a `watcher_failed` event with the error. A to-do the
+watcher raises or updates is a `watcher_todo` event, one it resolves is a `watcher_todo_resolved` event,
+and one you mark done is a `watcher_todo_done` event, which wakes the watcher, so a to-do such as "tell
+me when this is in production" lets it carry on. List `watcher_todo_done` in `ignored_events` to stop
+that. Add the `events` plugin to see them all.
 
 The Watcher tab is split side by side. The chat is on the left, two thirds of the width, and the
-suggestions are on the right, one third; on a terminal too narrow for two panes, the suggestions sit
+to-dos are on the right, one third; on a terminal too narrow for two panes, the to-dos sit
 below the chat. The chat has the focus when the tab opens, and it does not hold the keyboard: press
 `enter` to start typing. It shows your messages and the watcher's replies, oldest first, with each
 action the watcher took and whether it failed. Tools that only read are left out, and so are turns
 that woke on events and found nothing to do. You type in the line at the bottom of the chat, and it
 follows the newest message until you scroll up. The chat keeps the last 200 turns of this run of
-prs. The suggestions list shows each suggestion: the pull request, such as `storefront #12`, and
-`Suggests: mark ready` or `Suggests: merge` with the reason. When waking is paused, a row at the top
+prs. The to-do list shows each to-do: when it was raised, the pull request it names, such as
+`storefront #12`, and its title. When waking is paused, a row at the top
 says so. Until you press `enter`, the chat behaves like any other pane: `←`/`→` move between the
-chat and the suggestions, as on any tab with several boards, and `q` quits. While you type, every
+chat and the to-dos, as on any tab with several boards, and `q` quits. While you type, every
 key goes to the input, including `q`, `←`, and `→`; press `esc` to stop typing, and the draft stays
 in the input.
 
 | Key | What it does |
 | --- | --- |
-| `enter` | In the chat, start typing; while typing, send the message and keep typing. A message starts a turn at once, without the settling wait or the hourly limit, and the agent reads it as "The user says:" together with any queued events. On a suggestion, open its reason. |
+| `enter` | In the chat, start typing; while typing, send the message and keep typing. A message starts a turn at once, without the settling wait or the hourly limit, and the agent reads it as "The user says:" together with any queued events. On a to-do, open its detail. |
 | `↑`/`↓`, `pgup`/`pgdn` | Scroll the chat |
 | `esc` | While typing in the chat, stop typing |
-| `←`/`→` | Move between the chat and the suggestions, unless you are typing |
-| `p` | On the suggestions, pause or resume waking. While paused a row at the top says so, events and messages keep queueing, and no turn starts. On resume, a queued message from you starts a turn at once, and queued events start one after the usual wait. |
-| `x` | Dismiss the suggestion under the cursor |
+| `←`/`→` | Move between the chat and the to-dos, unless you are typing |
+| `p` | On the to-dos, pause or resume waking. While paused a row at the top says so, events and messages keep queueing, and no turn starts. On resume, a queued message from you starts a turn at once, and queued events start one after the usual wait. |
+| `x` | Mark the to-do under the cursor done |
+| `C` | Message the watcher about the to-do under the cursor, in your editor |
 
 A session can only answer when the `prs` server is added to it, as described in "Tools for agents".
 Without it the agent still messages the session, but the session cannot reply.

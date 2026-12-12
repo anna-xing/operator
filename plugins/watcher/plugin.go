@@ -56,14 +56,32 @@ func (*watcherPlugin) Setup(host *plugin.Host) error {
 	loop := newTurnLoop(provider, loaded.maxTurnsPerHour, loaded.ignoredEvents, host.Publish)
 	host.OnShutdown(loop.shutdown)
 	loop.inScope = func(event plugin.Event) bool { return inScope(host, loaded.tiers, event) }
-	suggestions := &suggestionBook{}
-	host.AddTool(suggestTool(suggestions, loaded.tiers, host.Publish, time.Now))
-	board := &watcherBoard{loop: loop, suggestions: suggestions, readOnly: host.ToolIsReadOnly}
-	host.AddBoard(board.chatSpec())
-	host.AddBoard(board.suggestionsSpec())
+	todoPath, err := host.StatePath(todoStateKind)
+	if err != nil {
+		return fmt.Errorf("[%s] to-dos have nowhere to be saved: %w", pluginName, err)
+	}
+	todos, err := openTodoBook(todoPath, time.Now)
+	if err != nil {
+		return err
+	}
+	loop.openTodos = todos.all
+	host.AddTool(addTodoTool(todos, loaded.tiers, host.Publish))
+	host.AddTool(resolveTodoTool(todos, host.Publish))
+	board := &watcherBoard{loop: loop, todos: todos, readOnly: host.ToolIsReadOnly, publish: host.Publish}
 	if host.Enabled(pullrequests.BoardName) {
-		host.AddColumn(pullrequests.BoardName, suggestionColumn(suggestions))
-		host.AddAction(pullrequests.BoardName, suggestionAction(suggestions))
+		board.pullRequestPrefill = func(url string) string {
+			row, found := host.Row(pullrequests.BoardName, url)
+			if !found {
+				return ""
+			}
+			return row.(pullrequests.Row).PullRequest.MessagePrefill()
+		}
+	}
+	host.AddBoard(board.chatSpec())
+	host.AddBoard(board.todosSpec())
+	if host.Enabled(pullrequests.BoardName) {
+		host.AddColumn(pullrequests.BoardName, todoColumn(todos))
+		host.AddAction(pullrequests.BoardName, todoAction(todos))
 		host.AddAction(pullrequests.BoardName, messageAction(loop, func(row plugin.Row) string {
 			return row.(pullrequests.Row).PullRequest.MessagePrefill()
 		}))
@@ -79,7 +97,7 @@ func (*watcherPlugin) Setup(host *plugin.Host) error {
 		if loop.receive(events) {
 			commands = append(commands, wakeChat)
 		}
-		if changesBoard(suggestions, events) {
+		if changesBoard(events) {
 			commands = append(commands, host.RefreshBoard(BoardName))
 		}
 		return tea.Batch(commands...)

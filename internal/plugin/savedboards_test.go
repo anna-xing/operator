@@ -237,7 +237,7 @@ func TestFailedFirstLoadWithoutRowsKeepsTheRestoredRowsAndShowsTheFailure(t *tes
 func TestSavedEntryThatFailsToDecodeIsSkippedAndTheBoardShowsLoading(t *testing.T) {
 	directory := useStateDirectory(t)
 	document := savedBoardsDocument{Format: savedBoardsFormat, Boards: map[string]savedBoard{"saved": {LoadedAt: firstRunTime, Rows: json.RawMessage(`"not rows"`)}}}
-	if err := writeAtomically(savedBoardsPath(directory), document); err != nil {
+	if err := WriteStateFile(savedBoardsPath(directory), document); err != nil {
 		t.Fatal(err)
 	}
 	session := beginSession(t, restorableBoard(newRowSource(savedGroceries()...), map[string]any{}), restartTime)
@@ -406,7 +406,7 @@ func savedGroceriesJSON(t *testing.T, rows ...Row) json.RawMessage {
 
 func writeSavedDocument(t *testing.T, directory string, document savedBoardsDocument) {
 	t.Helper()
-	if err := writeAtomically(savedBoardsPath(directory), document); err != nil {
+	if err := WriteStateFile(savedBoardsPath(directory), document); err != nil {
 		t.Fatal(err)
 	}
 }

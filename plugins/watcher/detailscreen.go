@@ -9,22 +9,35 @@ import (
 	"github.com/ghmeier/pr-tui/internal/ui"
 )
 
+const timestampLayout = "2006-01-02 15:04:05"
+
 type detail struct {
 	header string
 	body   string
 }
 
-func suggestionDetail(suggestions []suggestion) detail {
-	headlines := make([]string, len(suggestions))
+func todoDetail(todos []todo) detail {
+	titles := make([]string, len(todos))
 	var body strings.Builder
-	for index, advice := range suggestions {
-		headlines[index] = advice.headline()
-		body.WriteString("## " + advice.headline() + "\n\n" + advice.reason + "\n\nMade at " + advice.madeAt.Format("15:04:05") + "\n\n")
+	for index, open := range todos {
+		titles[index] = open.Title
+		if len(todos) > 1 {
+			body.WriteString("## " + open.Title + "\n\n")
+		}
+		body.WriteString(open.Detail + "\n\n")
+		if open.PullRequest != "" {
+			body.WriteString(open.PullRequest + "\n\n")
+		}
+		body.WriteString("Raised at " + open.RaisedAt.Local().Format(timestampLayout) + "\n\n")
+		if !open.UpdatedAt.Equal(open.RaisedAt) {
+			body.WriteString("Updated at " + open.UpdatedAt.Local().Format(timestampLayout) + "\n\n")
+		}
 	}
-	return detail{
-		header: suggestions[0].label + " · " + strings.Join(headlines, " · "),
-		body:   body.String() + suggestions[0].url + "\n",
+	header := strings.Join(titles, " · ")
+	if todos[0].Label != "" {
+		header += " · " + todos[0].Label
 	}
+	return detail{header: header, body: body.String()}
 }
 
 type detailScreen struct {
