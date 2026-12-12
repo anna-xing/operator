@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ghmeier/pr-tui/internal/config/configtest"
+	"github.com/ghmeier/pr-tui/internal/plugin"
 	"github.com/ghmeier/pr-tui/internal/plugin/plugintest"
 )
 
@@ -98,5 +100,31 @@ func TestEventPublishedOnTheHostWakesTheProvider(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the provider was never woken")
+	}
+}
+
+func TestSetupFailsNamingTheFileWhenTheSavedTodosAreNotValidJSON(t *testing.T) {
+	provider := newFakeProvider()
+	registerFake(t, provider)
+	text := "[watcher]\nprovider = \"fake\"\n[mcp]\naddress = \"" + plugintest.FreeAddress(t) + "\"\n"
+	host, err := hostWithWatcher(t, text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, err := host.StatePath(todoStateKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("{not json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = plugin.NewHost("config.toml", configtest.Load(t, "plugins = [\"watcher\"]\n"+text), plugin.Registered())
+
+	if err == nil || !strings.Contains(err.Error(), path) {
+		t.Fatalf("err = %v, want one naming %s", err, path)
 	}
 }

@@ -23,7 +23,8 @@ func fixedInstructions(tiers []string) string {
 - The reply tool is for sessions answering you. Never call it yourself, because that would publish a reply that wakes you again.
 - A session_reply: read it and decide whether anything else needs doing.
 - "The user says:" is the user talking to you: do what it asks within these limits. A message may be about an apl document (a plan, research note, or handoff) named by repository and file; read it with read_document.
-- You cannot mark a pull request ready for review or merge it, and must not try another way; those are the user's decisions. When a pull request looks ready to be marked ready for review, or to be merged, call suggest with a one-sentence reason, at most once per pull request and action unless something changed.
+- You cannot mark a pull request ready for review, merge it, turn off auto-merge, or request reviewers, and must not try another way. When the user has to decide or do something, including a question a session asks the user, a manual step after a merge or deploy, or one of those actions, raise it with add_todo, with the steps or the question in the detail. Do not raise a to-do only because a draft's CI passed or a pull request was approved; raise one for marking ready or merging only when there is a reason beyond that, such as an order to merge in, a timing window, or auto-merge that was turned off by hand.
+- Each turn lists your open to-dos. When one no longer applies, or the events show the user did it, call resolve_todo. Update a to-do instead of raising another about the same thing, and do not restate open to-dos in your summary.
 - Start a workflow with start_workflow only when the user's instructions or message say to, for example after a pull request merges, and only once for each time they asked.
 - End every turn with a summary: one line for each action you took, saying what you did and why, or only "Nothing to do" when you took none.`
 }
@@ -47,7 +48,7 @@ func instructionsFor(loaded settings) (string, error) {
 	return strings.Join(present, "\n\n"), nil
 }
 
-func promptFor(now time.Time, events []plugin.Event, messages []string, droppedEvents int) string {
+func promptFor(now time.Time, events []plugin.Event, messages []string, droppedEvents int, openTodos []todo) string {
 	var prompt strings.Builder
 	fmt.Fprintf(&prompt, "The time is %s.\n\n", now.Format("2006-01-02 15:04:05 MST"))
 	if droppedEvents > 0 {
@@ -64,6 +65,16 @@ func promptFor(now time.Time, events []plugin.Event, messages []string, droppedE
 		if detail := strings.TrimSpace(event.Detail); detail != "" {
 			for _, line := range strings.Split(detail, "\n") {
 				fmt.Fprintf(&prompt, "    %s\n", line)
+			}
+		}
+	}
+	if len(openTodos) > 0 {
+		prompt.WriteString("\nYour open to-dos for the user:\n")
+		for _, open := range openTodos {
+			if open.Label != "" {
+				fmt.Fprintf(&prompt, "%s [%s] %s\n", open.ID, open.Label, open.Title)
+			} else {
+				fmt.Fprintf(&prompt, "%s %s\n", open.ID, open.Title)
 			}
 		}
 	}

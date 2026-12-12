@@ -1,6 +1,7 @@
 package watcher
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -35,6 +36,12 @@ func startWatcher(t *testing.T, watcherSettings string, extras ...plugin.Plugin)
 
 func startWatcherWithPlugins(t *testing.T, watcherSettings string, registeredNames []string, extras ...plugin.Plugin) *liveWatcher {
 	t.Helper()
+	return startWatcherSavingTodosIn(t, t.TempDir(), watcherSettings, registeredNames, extras...)
+}
+
+func startWatcherSavingTodosIn(t *testing.T, stateHome, watcherSettings string, registeredNames []string, extras ...plugin.Plugin) *liveWatcher {
+	t.Helper()
+	t.Setenv("XDG_STATE_HOME", stateHome)
 	original := settleDelay
 	settleDelay = time.Millisecond
 	t.Cleanup(func() { settleDelay = original })
@@ -94,11 +101,11 @@ func (live *liveWatcher) waitUntilGone(text string) {
 
 func (live *liveWatcher) showWatcher() {
 	live.press("tab")
-	live.waitFor(summaryHeader)
+	live.waitFor(todoHeader)
 	live.waitFor("Message the watcher")
 }
 
-func (live *liveWatcher) focusSuggestions() {
+func (live *liveWatcher) focusTodos() {
 	live.press("right")
 }
 
@@ -139,12 +146,26 @@ func (live *liveWatcher) nextPrompt() string {
 	}
 }
 
-func (live *liveWatcher) suggest(action, reason string) (string, bool) {
+func (live *liveWatcher) addTodo(title, detail string) (string, bool) {
 	live.t.Helper()
-	return live.client.Call(live.t, "suggest", map[string]any{"pull_request": live.signIn.URL, "action": action, "reason": reason})
+	return live.client.Call(live.t, "add_todo", map[string]any{"title": title, "detail": detail, "pull_request": live.signIn.URL})
 }
 
-const summaryHeader = "Summary"
+func (live *liveWatcher) resolveTodo(id, reason string) (string, bool) {
+	live.t.Helper()
+	return live.client.Call(live.t, "resolve_todo", map[string]any{"id": id, "reason": reason})
+}
+
+func addedTodoID(t *testing.T, text string) string {
+	t.Helper()
+	var added struct{ ID string }
+	if err := json.Unmarshal([]byte(text), &added); err != nil {
+		t.Fatal(err)
+	}
+	return added.ID
+}
+
+const todoHeader = "To-do"
 
 const pausedRowText = "Press p to resume"
 
@@ -307,7 +328,7 @@ func TestChatShowsAFailedTurnWithItsError(t *testing.T) {
 func TestChatShowsAMessageAsWaitingWhileWakingIsPaused(t *testing.T) {
 	live := startWatcher(t, "")
 	live.showWatcher()
-	live.focusSuggestions()
+	live.focusTodos()
 	live.press("p")
 	live.waitFor(pausedRowText)
 	live.press("h")
@@ -319,30 +340,30 @@ func TestChatShowsAMessageAsWaitingWhileWakingIsPaused(t *testing.T) {
 	live.assertNoTurn()
 }
 
-func TestWatcherTabShowsTheChatInputBesideTheSuggestions(t *testing.T) {
+func TestWatcherTabShowsTheChatInputBesideTheTodos(t *testing.T) {
 	live := startWatcher(t, "")
-	live.suggest("merge", "Approved and CI passed.")
+	live.addTodo("Decide on the retarget", "Retarget or keep it on main?")
 
 	live.showWatcher()
-	live.waitFor("Suggests: merge")
+	live.waitFor("Decide on the retarget")
 
 	screen := live.observed.Screen()
-	titles := lineContaining(t, screen, "Suggestions")
-	header := lineContaining(t, screen, summaryHeader)
-	if !strings.Contains(titles, "Chat") || strings.Index(titles, "Chat") > strings.Index(titles, "Suggestions") {
-		t.Errorf("the chat does not sit left of the suggestions: %q", titles)
+	titles := lineContaining(t, screen, "To-dos")
+	header := lineContaining(t, screen, todoHeader)
+	if !strings.Contains(titles, "Chat") || strings.Index(titles, "Chat") > strings.Index(titles, "To-dos") {
+		t.Errorf("the chat does not sit left of the to-dos: %q", titles)
 	}
-	if separator := strings.Index(header, "│"); separator < 0 || separator > strings.Index(header, summaryHeader) {
-		t.Errorf("the suggestions header is not right of the chat: %q", header)
+	if separator := strings.Index(header, "│"); separator < 0 || separator > strings.Index(header, todoHeader) {
+		t.Errorf("the to-dos header is not right of the chat: %q", header)
 	}
 	if !strings.Contains(screen, "> Message the watcher") {
 		t.Errorf("the chat input is not drawn:\n%s", screen)
 	}
 }
 
-func TestSuggestionLongerThanThePaneWrapsInsteadOfBeingCut(t *testing.T) {
+func TestTodoTitleLongerThanThePaneWrapsInsteadOfBeingCut(t *testing.T) {
 	live := startWatcher(t, "")
-	live.suggest("merge", strings.Repeat("The checks passed and the reviewers approved. ", 8)+"Ship it now.")
+	live.addTodo(strings.Repeat("The migration has to run before the deploy. ", 8)+"Run it now.", "Steps.")
 
 	live.showWatcher()
 
@@ -363,7 +384,7 @@ func lineContaining(t *testing.T, screen, text string) string {
 func TestPausingKeepsEventsQueuedAndResumingRunsOneTurnWithAllOfThem(t *testing.T) {
 	live := startWatcher(t, "")
 	live.showWatcher()
-	live.focusSuggestions()
+	live.focusTodos()
 	live.press("p")
 	live.waitFor(pausedRowText)
 	first := live.wakeWith(pullrequests.EventCIFailed)
@@ -379,33 +400,29 @@ func TestPausingKeepsEventsQueuedAndResumingRunsOneTurnWithAllOfThem(t *testing.
 	live.waitUntilGone(pausedRowText)
 }
 
-func TestSuggestAddsARowAndAMarkOnThePullRequestAndAnEventClearsBoth(t *testing.T) {
+func TestAddTodoShowsARowAndAMarkOnThePullRequestAndResolveTodoDropsBoth(t *testing.T) {
 	live := startWatcher(t, "")
 
-	text, failed := live.suggest("merge", "Approved and CI passed.")
+	text, failed := live.addTodo("Run the backfill", "Run it after the deploy finishes.")
 
-	if failed || !strings.Contains(text, "\"suggested\":true") {
+	if failed || !strings.Contains(text, "\"added\":true") {
 		t.Fatalf("text = %q, failed = %v", text, failed)
 	}
-	live.waitFor(suggestionMark)
+	live.waitFor(todoMark)
 	live.showWatcher()
-	live.waitFor("Suggests: merge — Approved and CI passed.")
-	if screen := live.observed.Screen(); !strings.Contains(screen, "storefront #1") {
+	live.waitFor("Run the backfill")
+	if screen := live.observed.Screen(); !strings.Contains(screen, live.signIn.Label()) {
 		t.Fatalf("screen = %s", screen)
 	}
 
-	live.publish(plugin.Event{Board: pullrequests.BoardName, RowKey: live.signIn.URL, Kind: pullrequests.EventApproved, Summary: "storefront #1: approved"})
+	text, failed = live.resolveTodo(addedTodoID(t, text), "The backfill ran.")
 
-	live.waitUntilGone("Suggests: merge")
+	if failed || !strings.Contains(text, "\"resolved\":true") {
+		t.Fatalf("text = %q, failed = %v", text, failed)
+	}
+	live.waitUntilGone("Run the backfill")
 	live.showPullRequests()
-	live.waitUntilGone(suggestionMark)
-
-	live.suggest("merge", "Approved and CI passed.")
-	live.waitFor(suggestionMark)
-	live.publish(plugin.Event{Board: pullrequests.BoardName, RowKey: live.signIn.URL, Kind: pullrequests.EventLeft, Summary: "storefront #1: merged or closed"})
-
-	live.showWatcher()
-	live.waitUntilGone("Suggests: merge")
+	live.waitUntilGone(todoMark)
 }
 
 func (live *liveWatcher) departedPullRequest(change func(*pullrequests.PullRequest)) pullrequests.Row {
@@ -457,98 +474,118 @@ func TestMergedPullRequestOutsideTheTiersDoesNotWakeTheWatcher(t *testing.T) {
 	live.assertNoTurn()
 }
 
-func TestEventForAnotherPullRequestLeavesTheSuggestionAlone(t *testing.T) {
+func TestAddTodoWithTheIdOfAnOpenTodoUpdatesItInsteadOfAddingARow(t *testing.T) {
 	live := startWatcher(t, "")
-	live.suggest("ready", "The draft is complete.")
-	live.waitFor(suggestionMark)
+	text, _ := live.addTodo("Answer the question", "First wording.")
+	id := addedTodoID(t, text)
 
-	live.publish(plugin.Event{Board: pullrequests.BoardName, RowKey: live.tidy.URL, Kind: pullrequests.EventApproved, Summary: "storefront #2: approved"})
-	live.nextPrompt()
+	text, failed := live.client.Call(t, "add_todo", map[string]any{"id": id, "title": "Answer the question", "detail": "Second wording."})
+
+	if failed || !strings.Contains(text, "\"updated\":true") {
+		t.Fatalf("text = %q, failed = %v", text, failed)
+	}
 	live.showWatcher()
-
-	live.waitFor("Suggests: mark ready — The draft is complete.")
-}
-
-func TestSuggestionForTheSamePullRequestAndActionReplacesTheEarlierReason(t *testing.T) {
-	live := startWatcher(t, "")
-	live.suggest("merge", "First reason.")
-	live.suggest("merge", "Second reason.")
-	live.showWatcher()
-
-	live.waitFor("Suggests: merge — Second reason.")
-	if screen := live.observed.Screen(); strings.Contains(screen, "First reason.") {
+	live.focusTodos()
+	live.waitFor("Answer the question")
+	if screen := live.observed.Screen(); strings.Count(screen, "Answer the question") != 1 {
 		t.Fatalf("screen = %s", screen)
 	}
+	live.press("enter")
+	live.waitFor("Second wording.")
 }
 
-func TestDismissingASuggestionRemovesItsRowAndItsMark(t *testing.T) {
+func TestTodosAreLoadedByANewWatcherThatSharesTheStateDirectory(t *testing.T) {
+	stateHome := t.TempDir()
+	t.Run("earlier run", func(t *testing.T) {
+		first := startWatcherSavingTodosIn(t, stateHome, "", nil)
+		first.addTodo("Turn off the feature flag", "After the release.")
+	})
+
+	second := startWatcherSavingTodosIn(t, stateHome, "", nil)
+	second.showWatcher()
+
+	second.waitFor("Turn off the feature flag")
+	second.showPullRequests()
+	second.waitFor(todoMark)
+}
+
+func TestMarkingATodoDoneRemovesItAndPublishesAnEventWithItsTitleThatWakesTheWatcher(t *testing.T) {
 	live := startWatcher(t, "")
-	live.suggest("ready", "The draft is complete.")
+	live.addTodo("Tell me when the release is in production", "Watch the deploy.")
 	live.showWatcher()
-	live.focusSuggestions()
-	live.waitFor("Suggests: mark ready")
+	live.focusTodos()
+	live.waitFor("Tell me when the release")
 
 	live.press("x")
 
-	live.waitUntilGone("Suggests: mark ready")
-	live.showPullRequests()
-	live.waitUntilGone(suggestionMark)
+	live.waitUntilGone("Tell me when the release")
+	live.waitForEvent(eventTodoDone)
+	if prompt := live.nextPrompt(); !strings.Contains(prompt, eventTodoDone+" Tell me when the release is in production\n    Watch the deploy.") {
+		t.Fatalf("prompt = %q", prompt)
+	}
 }
 
-func TestEnterOnASuggestionShowsItsReason(t *testing.T) {
+func TestEnterOnATodoShowsItsDetailAndItsPullRequest(t *testing.T) {
 	live := startWatcher(t, "")
-	live.suggest("merge", "Approved, and every comment is answered.")
+	live.addTodo("Decide on the retarget", "Retarget it onto the release branch, or keep it on main?")
 	live.showWatcher()
-	live.focusSuggestions()
-	live.waitFor("Suggests: merge")
+	live.focusTodos()
+	live.waitFor("Decide on the retarget")
 
 	live.press("enter")
 
-	live.waitFor("every comment is answered")
+	live.waitFor("keep it on main?")
 	live.waitFor(live.signIn.URL)
+	live.waitFor("Raised at")
 }
 
-func TestWOnAPullRequestShowsEverySuggestionOfItAndIsNotOfferedWithoutOne(t *testing.T) {
+func TestWOnAPullRequestShowsEveryTodoOfItAndIsNotOfferedWithoutOne(t *testing.T) {
 	live := startWatcher(t, "")
 	live.press("w")
 	live.showWatcher()
-	if screen := live.observed.Screen(); strings.Contains(screen, "watcher suggestion") || strings.Contains(screen, live.signIn.URL) {
+	if screen := live.observed.Screen(); strings.Contains(screen, "watcher to-dos") || strings.Contains(screen, live.signIn.URL) {
 		t.Fatalf("screen = %s", screen)
 	}
 	live.showPullRequests()
-	live.suggest("ready", "The draft is complete.")
-	live.suggest("merge", "Approved, and every comment is answered.")
-	live.waitFor(suggestionMark)
-	live.waitFor("watcher suggestion")
+	live.addTodo("Run the backfill", "Run it after the deploy.")
+	live.addTodo("Check the dashboards", "Look at the error rate for an hour.")
+	live.waitFor(todoMark)
+	live.waitFor("watcher to-dos")
 
 	live.press("w")
 
-	live.waitFor("The draft is complete.")
-	live.waitFor("every comment is answered")
+	live.waitFor("Run it after the deploy.")
+	live.waitFor("Look at the error rate")
 	live.waitFor(live.signIn.URL)
 }
 
-func TestSuggestForAPullRequestNotOnTheBoardIsAToolError(t *testing.T) {
+func TestMessageWatcherKeyOnATodoOpensTheEditorWithTheTodoAndItsPullRequest(t *testing.T) {
+	live := startWatcher(t, "")
+	opened := editorSaves(t, "")
+	live.addTodo("Decide on the retarget", "Retarget or keep it?")
+	live.showWatcher()
+	live.focusTodos()
+	live.waitFor("Decide on the retarget")
+
+	live.press("C")
+
+	live.waitFor("Nothing sent")
+	if expected := "About to-do t1: Decide on the retarget\n" + live.signIn.MessagePrefill(); len(*opened) != 1 || (*opened)[0] != expected {
+		t.Fatalf("the editor opened with %q, want %q", *opened, expected)
+	}
+}
+
+func TestAddTodoForAPullRequestNotOnTheBoardIsAToolError(t *testing.T) {
 	live := startWatcher(t, "")
 
-	text, failed := live.client.Call(t, "suggest", map[string]any{"pull_request": "https://example.test/pull/99", "action": "merge", "reason": "Looks done."})
+	text, failed := live.client.Call(t, "add_todo", map[string]any{"title": "Look at it", "detail": "Details.", "pull_request": "https://example.test/pull/99"})
 
 	if !failed || !strings.Contains(text, "https://example.test/pull/99") {
 		t.Fatalf("text = %q, failed = %v", text, failed)
 	}
 	live.showWatcher()
-	if strings.Contains(live.observed.Screen(), "Suggests") {
+	if strings.Contains(live.observed.Screen(), "Look at it") {
 		t.Fatalf("screen = %s", live.observed.Screen())
-	}
-}
-
-func TestSuggestWithAnotherActionIsAToolError(t *testing.T) {
-	live := startWatcher(t, "")
-
-	text, failed := live.suggest("enable_auto_merge", "Looks done.")
-
-	if !failed || !strings.Contains(text, "enable_auto_merge") {
-		t.Fatalf("text = %q, failed = %v", text, failed)
 	}
 }
 
@@ -580,10 +617,10 @@ func TestEventAboutAPullRequestThatLeftTheBoardIsDroppedButASessionReplyStillWak
 	}
 }
 
-func TestSuggestForAPullRequestOutsideTheWatchersTiersIsAToolError(t *testing.T) {
+func TestAddTodoForAPullRequestOutsideTheWatchersTiersIsAToolError(t *testing.T) {
 	live := startWatcher(t, "tiers = [\"my_drafts\"]\n")
 
-	text, failed := live.suggest("merge", "Approved and CI passed.")
+	text, failed := live.addTodo("Merge it", "Approved and CI passed.")
 
 	if !failed || !strings.Contains(text, "[watcher] tiers") || !strings.Contains(text, "storefront #1") {
 		t.Fatalf("text = %q, failed = %v", text, failed)

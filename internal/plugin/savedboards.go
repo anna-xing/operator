@@ -100,7 +100,7 @@ func (file *savedBoardsFile) write() {
 		}
 	}
 	maps.DeleteFunc(file.entries, func(name string, _ savedBoard) bool { return !file.kept[name] })
-	_ = writeAtomically(file.path, savedBoardsDocument{Format: savedBoardsFormat, Boards: file.entries})
+	_ = WriteStateFile(file.path, savedBoardsDocument{Format: savedBoardsFormat, Boards: file.entries})
 }
 
 func encodeBoard(snapshot boardSnapshot) (savedBoard, bool) {

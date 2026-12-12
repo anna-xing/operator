@@ -36,6 +36,10 @@ func stateFilePath(kind, configurationPath string) (string, error) {
 	return filepath.Join(directory, stateFileName(kind, configurationPath)), nil
 }
 
+func (host *Host) StatePath(kind string) (string, error) {
+	return stateFilePath(kind, host.path)
+}
+
 type feedRecord struct {
 	LastPollStart time.Time `json:"last_poll_start"`
 	Seen          []string  `json:"seen"`
@@ -145,10 +149,10 @@ func (file *feedStateFile) write() {
 	file.mutex.Lock()
 	records := maps.Clone(file.records)
 	file.mutex.Unlock()
-	_ = writeAtomically(file.path, feedStateDocument{Feeds: records})
+	_ = WriteStateFile(file.path, feedStateDocument{Feeds: records})
 }
 
-func writeAtomically(path string, document any) error {
+func WriteStateFile(path string, document any) error {
 	text, err := json.Marshal(document)
 	if err != nil {
 		return err
