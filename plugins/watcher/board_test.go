@@ -156,6 +156,15 @@ func (live *liveWatcher) resolveTodo(id, reason string) (string, bool) {
 	return live.client.Call(live.t, "resolve_todo", map[string]any{"id": id, "reason": reason})
 }
 
+func addedTodoID(t *testing.T, text string) string {
+	t.Helper()
+	var added struct{ ID string }
+	if err := json.Unmarshal([]byte(text), &added); err != nil {
+		t.Fatal(err)
+	}
+	return added.ID
+}
+
 const todoHeader = "To-do"
 
 const pausedRowText = "Press p to resume"
@@ -406,11 +415,7 @@ func TestAddTodoShowsARowAndAMarkOnThePullRequestAndResolveTodoDropsBoth(t *test
 		t.Fatalf("screen = %s", screen)
 	}
 
-	var added struct{ ID string }
-	if err := json.Unmarshal([]byte(text), &added); err != nil {
-		t.Fatal(err)
-	}
-	text, failed = live.resolveTodo(added.ID, "The backfill ran.")
+	text, failed = live.resolveTodo(addedTodoID(t, text), "The backfill ran.")
 
 	if failed || !strings.Contains(text, "\"resolved\":true") {
 		t.Fatalf("text = %q, failed = %v", text, failed)
@@ -472,12 +477,9 @@ func TestMergedPullRequestOutsideTheTiersDoesNotWakeTheWatcher(t *testing.T) {
 func TestAddTodoWithTheIdOfAnOpenTodoUpdatesItInsteadOfAddingARow(t *testing.T) {
 	live := startWatcher(t, "")
 	text, _ := live.addTodo("Answer the question", "First wording.")
-	var added struct{ ID string }
-	if err := json.Unmarshal([]byte(text), &added); err != nil {
-		t.Fatal(err)
-	}
+	id := addedTodoID(t, text)
 
-	text, failed := live.client.Call(t, "add_todo", map[string]any{"id": added.ID, "title": "Answer the question", "detail": "Second wording."})
+	text, failed := live.client.Call(t, "add_todo", map[string]any{"id": id, "title": "Answer the question", "detail": "Second wording."})
 
 	if failed || !strings.Contains(text, "\"updated\":true") {
 		t.Fatalf("text = %q, failed = %v", text, failed)

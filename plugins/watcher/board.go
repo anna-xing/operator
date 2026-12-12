@@ -1,6 +1,7 @@
 package watcher
 
 import (
+	"errors"
 	"time"
 
 	"github.com/ghmeier/pr-tui/internal/plugin"
@@ -130,12 +131,12 @@ func (board *watcherBoard) view(selection plugin.Selection) plugin.Effect {
 
 func (board *watcherBoard) markDone(selection plugin.Selection) plugin.Effect {
 	row := selection.Row.(todoRow)
-	done, found, err := board.todos.remove(row.ID)
+	done, err := board.todos.remove(row.ID)
+	if errors.Is(err, errTodoNotOpen) {
+		return plugin.Effect{Notice: "The to-do is already gone", Refresh: true}
+	}
 	if err != nil {
 		return plugin.Effect{Notice: err.Error()}
-	}
-	if !found {
-		return plugin.Effect{Notice: "The to-do is already gone", Refresh: true}
 	}
 	event := todoEvent(done, eventTodoDone, done.Title)
 	event.Detail = done.Detail

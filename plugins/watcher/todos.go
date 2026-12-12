@@ -31,6 +31,8 @@ type todo struct {
 	UpdatedAt   time.Time `json:"updated_at"`
 }
 
+var errTodoNotOpen = errors.New("not an open to-do")
+
 type todoDocument struct {
 	Todos []todo `json:"todos"`
 }
@@ -86,29 +88,33 @@ func (book *todoBook) add(title, detail, pullRequest, label string) (todo, error
 	return added, book.save(append([]todo{added}, book.todos...))
 }
 
-func (book *todoBook) update(id, title, detail, pullRequest, label string) (todo, bool, error) {
+func (book *todoBook) update(id, title, detail, pullRequest, label string) (todo, error) {
 	book.mutex.Lock()
 	defer book.mutex.Unlock()
-	index := slices.IndexFunc(book.todos, func(open todo) bool { return open.ID == id })
+	index := book.indexOf(id)
 	if index < 0 {
-		return todo{}, false, nil
+		return todo{}, errTodoNotOpen
 	}
 	updated := slices.Clone(book.todos)
 	updated[index].Title, updated[index].Detail = title, detail
 	updated[index].PullRequest, updated[index].Label = pullRequest, label
 	updated[index].UpdatedAt = book.now()
-	return updated[index], true, book.save(updated)
+	return updated[index], book.save(updated)
 }
 
-func (book *todoBook) remove(id string) (todo, bool, error) {
+func (book *todoBook) remove(id string) (todo, error) {
 	book.mutex.Lock()
 	defer book.mutex.Unlock()
-	index := slices.IndexFunc(book.todos, func(open todo) bool { return open.ID == id })
+	index := book.indexOf(id)
 	if index < 0 {
-		return todo{}, false, nil
+		return todo{}, errTodoNotOpen
 	}
 	removed := book.todos[index]
-	return removed, true, book.save(slices.Delete(slices.Clone(book.todos), index, index+1))
+	return removed, book.save(slices.Delete(slices.Clone(book.todos), index, index+1))
+}
+
+func (book *todoBook) indexOf(id string) int {
+	return slices.IndexFunc(book.todos, func(open todo) bool { return open.ID == id })
 }
 
 func (book *todoBook) nextID() string {
@@ -161,12 +167,9 @@ func addTodoTool(book *todoBook, tiers []string, publish func(events ...plugin.E
 			}
 			detail := strings.TrimSpace(input.Detail)
 			if input.ID != "" {
-				updated, found, err := book.update(input.ID, title, detail, input.PullRequest, label)
-				if !found {
-					return plugin.ToolError(fmt.Errorf("%q is not an open to-do; the prompt lists them", input.ID))
-				}
+				updated, err := book.update(input.ID, title, detail, input.PullRequest, label)
 				if err != nil {
-					return plugin.ToolError(err)
+					return plugin.ToolError(unknownTodoError(err, input.ID))
 				}
 				publish(todoEvent(updated, eventTodo, updated.Title))
 				return plugin.ToolResult{Value: map[string]any{"id": updated.ID, "updated": true}}
@@ -192,17 +195,21 @@ func resolveTodoTool(book *todoBook, publish func(events ...plugin.Event)) plugi
 			if reason == "" {
 				return plugin.ToolError(errors.New("reason is required: say in one sentence why the to-do no longer applies"))
 			}
-			resolved, found, err := book.remove(input.ID)
-			if !found {
-				return plugin.ToolError(fmt.Errorf("%q is not an open to-do; the prompt lists them", input.ID))
-			}
+			resolved, err := book.remove(input.ID)
 			if err != nil {
-				return plugin.ToolError(err)
+				return plugin.ToolError(unknownTodoError(err, input.ID))
 			}
 			publish(todoEvent(resolved, eventTodoResolved, resolved.Title+" — "+reason))
 			return plugin.ToolResult{Value: map[string]any{"id": resolved.ID, "resolved": true}}
 		},
 	}
+}
+
+func unknownTodoError(err error, id string) error {
+	if errors.Is(err, errTodoNotOpen) {
+		return fmt.Errorf("%q is not an open to-do; the prompt lists them", id)
+	}
+	return err
 }
 
 func labelOfPullRequestInTiers(call plugin.ToolCall, tiers []string, url string) (string, error) {

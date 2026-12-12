@@ -68,6 +68,8 @@ func (*watcherPlugin) Setup(host *plugin.Host) error {
 	host.AddTool(addTodoTool(todos, loaded.tiers, host.Publish))
 	host.AddTool(resolveTodoTool(todos, host.Publish))
 	board := &watcherBoard{loop: loop, todos: todos, readOnly: host.ToolIsReadOnly, publish: host.Publish}
+	host.AddBoard(board.chatSpec())
+	host.AddBoard(board.todosSpec())
 	if host.Enabled(pullrequests.BoardName) {
 		board.pullRequestPrefill = func(url string) string {
 			row, found := host.Row(pullrequests.BoardName, url)
@@ -76,10 +78,6 @@ func (*watcherPlugin) Setup(host *plugin.Host) error {
 			}
 			return row.(pullrequests.Row).PullRequest.MessagePrefill()
 		}
-	}
-	host.AddBoard(board.chatSpec())
-	host.AddBoard(board.todosSpec())
-	if host.Enabled(pullrequests.BoardName) {
 		host.AddColumn(pullrequests.BoardName, todoColumn(todos))
 		host.AddAction(pullrequests.BoardName, todoAction(todos))
 		host.AddAction(pullrequests.BoardName, messageAction(loop, func(row plugin.Row) string {
