@@ -113,12 +113,31 @@ func (workflow Workflow) startableByHand() bool {
 }
 
 type Job struct {
+	ID          int64
 	Name        string
 	Status      RunStatus
 	StartedAt   time.Time
 	CompletedAt time.Time
 	URL         string
 	Steps       []Step
+}
+
+type LogLineKind int
+
+const (
+	LogLinePlain LogLineKind = iota
+	LogLineGroup
+	LogLineCommand
+	LogLineError
+	LogLineWarning
+	LogLineNotice
+	LogLineDebug
+)
+
+type LogLine struct {
+	Time time.Time
+	Kind LogLineKind
+	Text string
 }
 
 type Step struct {

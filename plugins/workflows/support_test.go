@@ -33,6 +33,8 @@ type fakeProvider struct {
 	workflows         map[Repository][]Workflow
 	latestRuns        map[string]Run
 	jobs              map[int64][]Job
+	jobLogs           map[int64][]LogLine
+	jobLogRequests    []int64
 	queues            map[Repository][]QueueEntry
 	failures          map[string]error
 	queries           []RunQuery
@@ -106,7 +108,7 @@ func newFakeProvider() *fakeProvider {
 		jobs: map[int64][]Job{
 			storefrontDeploy.ID: {
 				{
-					Name: "build", Status: RunStatusSucceeded, URL: "https://example.test/storefront/jobs/1",
+					ID: 9001, Name: "build", Status: RunStatusSucceeded, URL: "https://example.test/storefront/jobs/1",
 					StartedAt: at(12, 0), CompletedAt: at(12, 1).Add(32 * time.Second),
 					Steps: []Step{
 						{Name: "Check out", Status: RunStatusSucceeded, StartedAt: at(12, 0), CompletedAt: at(12, 0).Add(5 * time.Second)},
@@ -114,7 +116,7 @@ func newFakeProvider() *fakeProvider {
 					},
 				},
 				{
-					Name: "release", Status: RunStatusFailed, URL: "https://example.test/storefront/jobs/2",
+					ID: 9002, Name: "release", Status: RunStatusFailed, URL: "https://example.test/storefront/jobs/2",
 					StartedAt: at(12, 2), CompletedAt: at(12, 14),
 					Steps: []Step{
 						{Name: "Upload", Status: RunStatusFailed, StartedAt: at(12, 2), CompletedAt: at(12, 3)},
@@ -143,6 +145,7 @@ func newFakeProvider() *fakeProvider {
 				},
 			},
 		},
+		jobLogs:           map[int64][]LogLine{},
 		failures:          map[string]error{},
 		outsideRecentRuns: map[string]bool{},
 	}
@@ -238,6 +241,13 @@ func (fake *fakeProvider) Jobs(run Run) ([]Job, error) {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
 	return fake.jobs[run.ID], fake.failures["Jobs"]
+}
+
+func (fake *fakeProvider) JobLog(run Run, job Job) ([]LogLine, error) {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	fake.jobLogRequests = append(fake.jobLogRequests, job.ID)
+	return fake.jobLogs[job.ID], fake.failures["JobLog"]
 }
 
 func (fake *fakeProvider) MergeQueue(repository Repository) ([]QueueEntry, error) {
