@@ -100,6 +100,11 @@ func parseRepository(text string) (Repository, bool) {
 	return Repository{Owner: owner, Name: name}, true
 }
 
+func (settings boardSettings) configuredRepository(text string) (Repository, bool) {
+	repository, known := parseRepository(text)
+	return repository, known && slices.Contains(settings.repositories, repository)
+}
+
 type rawSection struct {
 	Title        string   `toml:"title"`
 	Kind         string   `toml:"kind"`

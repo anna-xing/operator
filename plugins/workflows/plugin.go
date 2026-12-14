@@ -43,6 +43,7 @@ func (*workflowsPlugin) Setup(host *plugin.Host) error {
 	}
 	host.AddChecksOf(provider)
 	host.AddTool(listWorkflowsTool(provider, settings))
+	host.AddTool(readJobLogTool(provider, settings))
 	host.AddTool(startWorkflowTool(provider, settings))
 	if feed, reported := runFeed(provider, settings.sections); reported {
 		host.AddFeed(feed)

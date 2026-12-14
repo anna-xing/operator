@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/ghmeier/pr-tui/internal/plugin"
 )
@@ -92,8 +93,8 @@ func startWorkflowTool(provider Provider, settings boardSettings) plugin.Tool {
 		Input:       startWorkflowInput{},
 		Run: func(call plugin.ToolCall) plugin.ToolResult {
 			request := call.Arguments.(startWorkflowInput)
-			repository, known := parseRepository(request.Repository)
-			if !known || !slices.Contains(settings.repositories, repository) {
+			repository, known := settings.configuredRepository(request.Repository)
+			if !known {
 				return plugin.ToolError(fmt.Errorf("%q is not one of the configured repositories; list_workflows has them; nothing was started", request.Repository))
 			}
 			if len(settings.agentWorkflows) == 0 {
@@ -177,4 +178,110 @@ func checkInputs(workflow Workflow, values map[string]string) error {
 		}
 	}
 	return nil
+}
+
+type readJobLogInput struct {
+	Repository string `json:"repository" jsonschema:"the repository as owner/name, one of the configured repositories"`
+	RunID      int64  `json:"run_id" jsonschema:"the run's number, the last part of its URL"`
+	Job        string `json:"job,omitempty" jsonschema:"the name of one job; the run's failed jobs when left out"`
+	Lines      int    `json:"lines,omitempty" jsonschema:"how many lines of each log to return, ending at its last error line or at the end of the log when it has none; 100 when left out, at most 1000"`
+}
+
+type jobLogError struct {
+	Step string `json:"step"`
+	Text string `json:"text"`
+}
+
+type jobLogSummary struct {
+	Name        string        `json:"name"`
+	Status      string        `json:"status"`
+	FailedSteps []string      `json:"failed_steps"`
+	Note        string        `json:"note,omitempty"`
+	Errors      []jobLogError `json:"errors"`
+	Excerpt     string        `json:"excerpt"`
+}
+
+type jobLogResult struct {
+	Repository string          `json:"repository"`
+	RunID      int64           `json:"run_id"`
+	Note       string          `json:"note,omitempty"`
+	Jobs       []jobLogSummary `json:"jobs"`
+}
+
+func readJobLogTool(provider Provider, settings boardSettings) plugin.Tool {
+	return plugin.Tool{
+		Name:        "read_job_log",
+		Description: "Reads why a job of a run failed: the failed steps, the log's error lines with the step each falls in, and an excerpt of the log's lines that ends at its last error line. Reads the run's failed jobs, or the one job named.",
+		ReadOnly:    true,
+		Input:       readJobLogInput{},
+		Run: func(call plugin.ToolCall) plugin.ToolResult {
+			request := call.Arguments.(readJobLogInput)
+			repository, known := settings.configuredRepository(request.Repository)
+			if !known {
+				return plugin.ToolError(fmt.Errorf("%q is not one of the configured repositories; list_workflows has them", request.Repository))
+			}
+			if request.Lines < 0 || request.Lines > maximumJobLogLines {
+				return plugin.ToolError(fmt.Errorf("lines must be between 1 and %d, not %d", maximumJobLogLines, request.Lines))
+			}
+			if request.Lines == 0 {
+				request.Lines = defaultJobLogLines
+			}
+			return plugin.ToolResult{Command: func() (any, error) { return readJobLogs(provider, repository, request) }}
+		},
+	}
+}
+
+func readJobLogs(provider Provider, repository Repository, request readJobLogInput) (any, error) {
+	run := Run{Repository: repository, ID: request.RunID}
+	jobs, err := provider.Jobs(run)
+	if err != nil {
+		return nil, err
+	}
+	result := jobLogResult{Repository: repository.FullName(), RunID: request.RunID, Jobs: []jobLogSummary{}}
+	chosen := slices.DeleteFunc(slices.Clone(jobs), func(job Job) bool {
+		if request.Job != "" {
+			return job.Name != request.Job
+		}
+		return job.Status != RunStatusFailed
+	})
+	switch {
+	case len(chosen) == 0 && request.Job != "":
+		names := make([]string, len(jobs))
+		for index, job := range jobs {
+			names[index] = job.Name
+		}
+		return nil, fmt.Errorf("run %d of %s has no job %q; its jobs are %s", request.RunID, repository.FullName(), request.Job, strings.Join(names, ", "))
+	case len(chosen) == 0:
+		result.Note = "no job of this run failed"
+		return result, nil
+	}
+	result.Jobs, err = inEach(chosen, func(job Job) ([]jobLogSummary, error) {
+		summary, err := summarizeJobLog(provider, run, job, request.Lines)
+		return []jobLogSummary{summary}, err
+	})
+	return result, err
+}
+
+func summarizeJobLog(provider Provider, run Run, job Job, lines int) (jobLogSummary, error) {
+	summary := jobLogSummary{Name: job.Name, Status: job.Status.name(), FailedSteps: []string{}, Errors: []jobLogError{}}
+	for _, step := range job.Steps {
+		if step.Status == RunStatusFailed {
+			summary.FailedSteps = append(summary.FailedSteps, step.Name)
+		}
+	}
+	if !job.Status.finished() {
+		summary.Note = "the log is available once the job finishes"
+		return summary, nil
+	}
+	log, err := provider.JobLog(run, job)
+	if err != nil {
+		return summary, err
+	}
+	for _, line := range log {
+		if line.Kind == LogLineError {
+			summary.Errors = append(summary.Errors, jobLogError{Step: stepAt(job.Steps, line.Time), Text: line.Text})
+		}
+	}
+	summary.Excerpt = excerpt(log, lines)
+	return summary, nil
 }
