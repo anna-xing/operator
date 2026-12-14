@@ -17,7 +17,7 @@ func stepAt(steps []Step, moment time.Time) string {
 			continue
 		}
 		name = step.Name
-		if step.CompletedAt.IsZero() && !step.StartedAt.After(moment) || step.CompletedAt.Add(time.Second).After(moment) {
+		if (step.CompletedAt.IsZero() && !step.StartedAt.After(moment)) || step.CompletedAt.Add(time.Second).After(moment) {
 			break
 		}
 	}
