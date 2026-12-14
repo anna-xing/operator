@@ -163,10 +163,11 @@ func (screen *runScreen) handleKey(key string) (plugin.Screen, tea.Cmd) {
 		if screen.loading || screen.failed || len(screen.jobs) == 0 {
 			return screen, nil
 		}
-		log := newLogScreen(screen.provider, screen.run, screen.jobs[screen.cursor], screen.selection)
+		var startingStep *Step
 		if screen.step != onJob {
-			log.startingStep = &screen.cursorSteps()[screen.step]
+			startingStep = &screen.cursorSteps()[screen.step]
 		}
+		log := newLogScreen(screen.provider, screen.run, screen.jobs[screen.cursor], startingStep, screen.selection)
 		return screen, screen.selection.Run(plugin.Effect{Screen: log})
 	case "o":
 		return screen, screen.selection.Run(openInBrowser(screen.urlToOpen()))

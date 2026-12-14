@@ -36,12 +36,10 @@ type logScreen struct {
 	run          Run
 	job          Job
 	choosesJob   bool
-	noJobs       bool
 	startingStep *Step
 	selection    plugin.Selection
 	loadsStarted int
-	loading      bool
-	failed       bool
+	state        logState
 	landed       bool
 	lines        []LogLine
 	errorLines   []int
@@ -53,24 +51,37 @@ type logScreen struct {
 	lineStarts   []int
 	viewport     ui.Viewport
 	mouse        ui.LineMouse
-	input        textinput.Model
-	query        string
-	matches      []int
-	currentMatch int
+	search       logSearch
 }
 
-func newLogScreen(provider Provider, run Run, job Job, selection plugin.Selection) *logScreen {
+type logSearch struct {
+	input   textinput.Model
+	query   string
+	matches []int
+	current int
+}
+
+type logState int
+
+const (
+	logLoading logState = iota
+	logFailed
+	logNoJobs
+	logLoaded
+)
+
+func newLogScreen(provider Provider, run Run, job Job, startingStep *Step, selection plugin.Selection) *logScreen {
 	input := textinput.New()
 	input.Prompt = "/"
 	input.Cursor.SetMode(cursor.CursorStatic)
 	return &logScreen{
-		provider: provider, run: run, job: job, selection: selection, loading: true, jumpedTo: -1, currentMatch: -1,
-		width: 120, height: 30, input: input,
+		provider: provider, run: run, job: job, startingStep: startingStep, selection: selection, jumpedTo: -1,
+		width: 120, height: 30, search: logSearch{input: input, current: -1},
 	}
 }
 
 func newLogScreenForRun(provider Provider, run Run, selection plugin.Selection) *logScreen {
-	screen := newLogScreen(provider, run, Job{}, selection)
+	screen := newLogScreen(provider, run, Job{}, nil, selection)
 	screen.choosesJob = true
 	return screen
 }
@@ -132,15 +143,15 @@ func (screen *logScreen) update(message tea.Msg) (plugin.Screen, tea.Cmd) {
 		if message.sequence != screen.loadsStarted {
 			return screen, nil
 		}
-		screen.loading = false
-		screen.failed = message.err != nil
 		if message.err != nil {
+			screen.state = logFailed
 			return screen, screen.selection.Run(plugin.Effect{Notice: "Failed: " + ui.FirstLine(message.err)})
 		}
-		screen.noJobs = message.noJobs
 		if message.noJobs {
+			screen.state = logNoJobs
 			return screen, nil
 		}
+		screen.state = logLoaded
 		screen.job = message.job
 		screen.choosesJob = false
 		return screen, screen.show(message.lines)
@@ -164,7 +175,6 @@ func (screen *logScreen) show(lines []LogLine) tea.Cmd {
 	screen.draw()
 	screen.mouse.Selection.Clear()
 	screen.findMatches()
-	screen.currentMatch = -1
 	if !screen.landed && len(lines) > 0 {
 		screen.landed = true
 		return screen.landOnStartingLine()
@@ -285,16 +295,16 @@ func (screen *logScreen) handleKey(message tea.KeyMsg) (plugin.Screen, tea.Cmd) 
 	}
 	switch key {
 	case "esc":
-		if screen.query == "" {
+		if screen.search.query == "" {
 			return nil, nil
 		}
 		screen.clearSearch()
 	case "q":
 		return nil, nil
 	case "/":
-		screen.input.SetValue(screen.query)
-		screen.input.CursorEnd()
-		return screen, screen.input.Focus()
+		screen.search.input.SetValue(screen.search.query)
+		screen.search.input.CursorEnd()
+		return screen, screen.search.input.Focus()
 	case "n":
 		return screen, screen.jumpToMatch(1)
 	case "N":
@@ -306,7 +316,7 @@ func (screen *logScreen) handleKey(message tea.KeyMsg) (plugin.Screen, tea.Cmd) 
 	case "o":
 		return screen, screen.selection.Run(openInBrowser(screen.urlToOpen()))
 	case "r":
-		screen.loading = true
+		screen.state = logLoading
 		return screen, screen.load()
 	}
 	return screen, nil
@@ -315,70 +325,73 @@ func (screen *logScreen) handleKey(message tea.KeyMsg) (plugin.Screen, tea.Cmd) 
 func (screen *logScreen) handleSearchKey(message tea.KeyMsg) tea.Cmd {
 	switch message.String() {
 	case "esc":
-		screen.input.Blur()
+		screen.search.input.Blur()
 		screen.clearSearch()
 		return nil
 	case "enter":
-		screen.input.Blur()
-		screen.query = screen.input.Value()
+		screen.search.input.Blur()
+		screen.search.query = screen.search.input.Value()
 		screen.findMatches()
 		return screen.jumpToMatch(1)
 	}
 	var command tea.Cmd
-	screen.input, command = screen.input.Update(message)
+	screen.search.input, command = screen.search.input.Update(message)
 	return command
 }
 
 func (screen *logScreen) clearSearch() {
-	screen.input.SetValue("")
-	screen.query = ""
+	screen.search.input.SetValue("")
+	screen.search.query = ""
 	screen.findMatches()
 }
 
 func (screen *logScreen) findMatches() {
-	screen.matches = nil
-	screen.currentMatch = -1
-	if screen.query == "" {
+	screen.search.matches = nil
+	screen.search.current = -1
+	if screen.search.query == "" {
 		return
 	}
-	wanted := strings.ToLower(screen.query)
+	wanted := strings.ToLower(screen.search.query)
 	for index, line := range screen.lines {
 		if strings.Contains(strings.ToLower(line.Text), wanted) {
-			screen.matches = append(screen.matches, index)
+			screen.search.matches = append(screen.search.matches, index)
 		}
 	}
 }
 
 func (screen *logScreen) jumpToMatch(direction int) tea.Cmd {
-	if screen.query == "" {
+	if screen.search.query == "" {
 		return nil
 	}
-	if len(screen.matches) == 0 {
+	if len(screen.search.matches) == 0 {
 		return screen.selection.Run(plugin.Effect{Notice: "No matches"})
 	}
-	count := len(screen.matches)
-	position := (screen.currentMatch + direction + count) % count
-	if screen.currentMatch < 0 {
+	count := len(screen.search.matches)
+	position := (screen.search.current + direction + count) % count
+	if screen.search.current < 0 {
 		top := screen.lineAtDrawnRow(screen.viewport.Offset)
-		after := sort.SearchInts(screen.matches, top)
+		after := sort.SearchInts(screen.search.matches, top)
 		position = after % count
 		if direction < 0 {
 			position = (after - 1 + count) % count
 		}
 	}
-	screen.currentMatch = position
+	screen.search.current = position
 	screen.jumpedTo = -1
-	screen.viewport.Offset = max(0, screen.lineStarts[screen.matches[position]]-screen.rows()/3)
+	screen.viewport.Offset = max(0, screen.lineStarts[screen.search.matches[position]]-screen.rows()/3)
 	return nil
 }
 
 func (screen *logScreen) styledRow(row string, kind LogLineKind) string {
 	style := logLineStyle(kind)
-	lowered := strings.ToLower(row)
-	if screen.query == "" || len(lowered) != len(row) {
+	if screen.search.query == "" {
 		return style.Render(row)
 	}
-	wanted := strings.ToLower(screen.query)
+	lowered := strings.ToLower(row)
+	if len(lowered) != len(row) {
+		return style.Render(row)
+	}
+	wanted := strings.ToLower(screen.search.query)
 	var styled strings.Builder
 	for {
 		index := strings.Index(lowered, wanted)
@@ -391,7 +404,7 @@ func (screen *logScreen) styledRow(row string, kind LogLineKind) string {
 	return styled.String() + style.Render(row)
 }
 
-func (screen *logScreen) Typing() bool { return screen.input.Focused() }
+func (screen *logScreen) Typing() bool { return screen.search.input.Focused() }
 
 func (screen *logScreen) urlToOpen() string {
 	if screen.job.URL != "" {
@@ -433,11 +446,11 @@ func (screen *logScreen) referenceLine() int {
 }
 
 func (screen *logScreen) Status() string {
-	if screen.query != "" && len(screen.matches) == 0 {
+	if screen.search.query != "" && len(screen.search.matches) == 0 {
 		return "no matches"
 	}
-	if screen.currentMatch >= 0 {
-		return fmt.Sprintf("match %d of %d", screen.currentMatch+1, len(screen.matches))
+	if screen.search.current >= 0 {
+		return fmt.Sprintf("match %d of %d", screen.search.current+1, len(screen.search.matches))
 	}
 	return screen.viewport.Position(len(screen.drawn), screen.rows())
 }
@@ -473,11 +486,11 @@ func (screen *logScreen) View(width, height int) string {
 			body[index] = screen.styledRow(row, screen.drawnKinds[screen.viewport.Offset+index])
 		}
 		body = screen.mouse.Selection.Highlighted(body, screen.viewport.Offset, width)
-	case screen.loading:
+	case screen.state == logLoading:
 		body = []string{ui.DimStyle.Render("Loading log…")}
-	case screen.failed:
+	case screen.state == logFailed:
 		body = []string{ui.DimStyle.Render("The log failed to load.")}
-	case screen.noJobs:
+	case screen.state == logNoJobs:
 		body = []string{ui.DimStyle.Render("This run has no jobs.")}
 	case !screen.job.Status.finished():
 		body = []string{ui.DimStyle.Render("Logs are available once " + screen.job.Name + " finishes.")}
@@ -485,11 +498,11 @@ func (screen *logScreen) View(width, height int) string {
 		body = []string{ui.DimStyle.Render("This log is empty.")}
 	}
 	if screen.Typing() {
-		screen.input.Width = max(width-ansi.StringWidth(screen.input.Prompt)-1, 1)
+		screen.search.input.Width = max(width-ansi.StringWidth(screen.search.input.Prompt)-1, 1)
 		for len(body) < screen.rows() {
 			body = append(body, "")
 		}
-		body[screen.rows()-1] = screen.input.View()
+		body[screen.rows()-1] = screen.search.input.View()
 	}
 	return strings.Join(append([]string{header}, body...), "\n")
 }
