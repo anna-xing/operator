@@ -211,7 +211,7 @@ func readJobLog(t *testing.T, client *plugintest.ToolClient, arguments map[strin
 	return result, failed, text
 }
 
-func TestReadJobLogReportsEachFailedJobsFailedStepsErrorsWithTheirStepsAndTheTailOfTheLog(t *testing.T) {
+func TestReadJobLogReportsEachFailedJobsFailedStepsErrorsWithTheirStepsAndAnExcerptEndingAtTheLastError(t *testing.T) {
 	provider := newFakeProvider()
 	run := provider.runs[storefrontRepository][1]
 	succeeded := Job{ID: 9100, Name: "lint", Status: RunStatusSucceeded}
@@ -220,6 +220,7 @@ func TestReadJobLogReportsEachFailedJobsFailedStepsErrorsWithTheirStepsAndTheTai
 		Steps: []Step{
 			{Name: "Install", Status: RunStatusSucceeded, StartedAt: at(11, 0), CompletedAt: at(11, 3)},
 			{Name: "Test", Status: RunStatusFailed, StartedAt: at(11, 3), CompletedAt: at(11, 12)},
+			{Name: "Post Install", Status: RunStatusSucceeded, StartedAt: at(11, 12), CompletedAt: at(11, 12)},
 			{Name: "Skipped step", Status: RunStatusSkipped},
 		},
 	}
@@ -228,8 +229,9 @@ func TestReadJobLogReportsEachFailedJobsFailedStepsErrorsWithTheirStepsAndTheTai
 		{Time: at(11, 0), Text: "installing"},
 		{Time: at(11, 1), Kind: LogLineError, Text: "registry unreachable"},
 		{Time: at(11, 4), Text: "running tests"},
-		{Time: at(11, 5), Kind: LogLineError, Text: "TestCart failed"},
-		{Time: at(11, 6), Kind: LogLineGroup, Text: "summary"},
+		{Time: at(11, 5), Text: "--- FAIL: TestCart"},
+		{Time: at(11, 12), Kind: LogLineError, Text: "Process completed with exit code 2."},
+		{Time: at(11, 12), Text: "cleaning up"},
 	}
 	client := servedTools(t, provider, "")
 
@@ -238,8 +240,8 @@ func TestReadJobLogReportsEachFailedJobsFailedStepsErrorsWithTheirStepsAndTheTai
 	log := provider.jobLogs[failed.ID]
 	expected := []jobLogSummary{{
 		Name: failed.Name, Status: "failed", FailedSteps: []string{"Test"},
-		Errors: []jobLogError{{Step: "Install", Text: log[1].Text}, {Step: "Test", Text: log[3].Text}},
-		Tail:   log[3].Text + "\n" + log[4].Text,
+		Errors:  []jobLogError{{Step: "Install", Text: log[1].Text}, {Step: "Test", Text: log[4].Text}},
+		Excerpt: log[3].Text + "\n" + log[4].Text,
 	}}
 	if failedCall || result.RunID != run.ID || !reflect.DeepEqual(result.Jobs, expected) {
 		t.Fatalf("result = %q, expected jobs %+v", text, expected)

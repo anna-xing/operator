@@ -467,7 +467,7 @@ The tools:
 | `resolve_todo` | Removes an open to-do, with a one-sentence reason. Needs `watcher`. |
 | `search_events` | Searches the history of board events kept on disk, newest first, by words in the summary or detail, board, kind, a start time (`since`, RFC 3339), and `limit` (default 50, at most 500). Needs `events`. |
 | `list_workflows` | The workflows that can be started by hand in the configured repositories, with their inputs and whether agents may start them. Needs `workflows`. |
-| `read_job_log` | Why a job of a run failed: its failed steps, the log's error lines with the step each falls in, and the last lines of the log (`lines`, default 100, at most 1000). It reads the run's failed jobs, or the one named by `job`. Needs `workflows`. |
+| `read_job_log` | Why a job of a run failed: its failed steps, the log's error lines with the step each falls in, and an excerpt of the log that ends at its last error line, or at the end of the log when it has none (`lines` long, default 100, at most 1000). It reads the run's failed jobs, or the one named by `job`. Needs `workflows`. |
 | `start_workflow` | Starts a manual run of a workflow, on a branch and with inputs. It only starts the workflows listed in `[workflows] agent_workflows`, and refuses any other. Needs `workflows`. |
 | `reply` | A session's answer to a message from `prs`: it appears as a `session_reply` event. Needs `agent_sessions`. |
 

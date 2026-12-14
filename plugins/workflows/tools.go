@@ -184,7 +184,7 @@ type readJobLogInput struct {
 	Repository string `json:"repository" jsonschema:"the repository as owner/name, one of the configured repositories"`
 	RunID      int64  `json:"run_id" jsonschema:"the run's number, the last part of its URL"`
 	Job        string `json:"job,omitempty" jsonschema:"the name of one job; the run's failed jobs when left out"`
-	Lines      int    `json:"lines,omitempty" jsonschema:"how many lines to return from the end of each log; 100 when left out, at most 1000"`
+	Lines      int    `json:"lines,omitempty" jsonschema:"how many lines of each log to return, ending at its last error line or at the end of the log when it has none; 100 when left out, at most 1000"`
 }
 
 type jobLogError struct {
@@ -198,7 +198,7 @@ type jobLogSummary struct {
 	FailedSteps []string      `json:"failed_steps"`
 	Note        string        `json:"note,omitempty"`
 	Errors      []jobLogError `json:"errors"`
-	Tail        string        `json:"tail"`
+	Excerpt     string        `json:"excerpt"`
 }
 
 type jobLogResult struct {
@@ -211,7 +211,7 @@ type jobLogResult struct {
 func readJobLogTool(provider Provider, settings boardSettings) plugin.Tool {
 	return plugin.Tool{
 		Name:        "read_job_log",
-		Description: "Reads why a job of a run failed: the failed steps, the log's error lines with the step each falls in, and the last lines of the log. Reads the run's failed jobs, or the one job named.",
+		Description: "Reads why a job of a run failed: the failed steps, the log's error lines with the step each falls in, and an excerpt of the log's lines that ends at its last error line. Reads the run's failed jobs, or the one job named.",
 		ReadOnly:    true,
 		Input:       readJobLogInput{},
 		Run: func(call plugin.ToolCall) plugin.ToolResult {
@@ -282,6 +282,6 @@ func summarizeJobLog(provider Provider, run Run, job Job, lines int) (jobLogSumm
 			summary.Errors = append(summary.Errors, jobLogError{Step: stepAt(job.Steps, line.Time), Text: line.Text})
 		}
 	}
-	summary.Tail = lastLines(log, lines)
+	summary.Excerpt = excerpt(log, lines)
 	return summary, nil
 }
