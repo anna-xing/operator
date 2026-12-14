@@ -36,8 +36,8 @@ func TestEnterOnAFailedJobOpensItsLogOnTheFirstErrorLine(t *testing.T) {
 
 	model := openedLog(t, provider, 1)
 
-	assertShows(t, model, failed.Name, "failure 0", "output 121")
-	assertHides(t, model, "output 5", "output 100", "failure 1")
+	assertShows(t, model, failed.Name, "output 100", "failure 0", "output 122")
+	assertHides(t, model, "output 5", "output 125", "failure 1")
 }
 
 func TestErrorKeysMoveBetweenErrorLinesAndSayWhenThereAreNoMore(t *testing.T) {

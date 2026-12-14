@@ -23,7 +23,10 @@ var logMarkers = []struct {
 	{"##[debug]", workflows.LogLineDebug},
 }
 
-const endGroupMarker = "##[endgroup]"
+const (
+	endGroupMarker    = "##[endgroup]"
+	bareCommandMarker = "[command]"
+)
 
 func (github *provider) JobLog(run workflows.Run, job workflows.Job) ([]workflows.LogLine, error) {
 	endpoint := fmt.Sprintf("repos/%s/actions/jobs/%d/logs", run.Repository.FullName(), job.ID)
@@ -54,6 +57,11 @@ func parseJobLog(log string) []workflows.LogLine {
 			continue
 		}
 		line := workflows.LogLine{Time: logged, Text: text}
+		if strings.HasPrefix(text, bareCommandMarker) {
+			line.Kind, line.Text = workflows.LogLineCommand, strings.TrimPrefix(text, bareCommandMarker)
+			lines = append(lines, line)
+			continue
+		}
 		for _, marker := range logMarkers {
 			if strings.HasPrefix(text, marker.prefix) {
 				line.Kind, line.Text = marker.kind, strings.TrimPrefix(text, marker.prefix)

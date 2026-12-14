@@ -424,8 +424,8 @@ On the jobs screen, `j`/`k` or the arrow keys move between jobs and show the ste
 selected one, `enter` opens the selected job's log, `o` opens the selected job in the browser, `r` reloads the
 jobs, and `esc` or `q` goes back.
 
-The log screen opens on the job's first error line, or on the start of its first failed step when the log has no
-error line. `j`/`k`, the arrow keys, `pgup`/`pgdn`, `home`, and `end` scroll, the mouse wheel scrolls, and
+The log screen opens on the job's first error line, placed near the bottom of the view so the output before it shows, or on
+the start of its first failed step when the log has no error line. `j`/`k`, the arrow keys, `pgup`/`pgdn`, `home`, and `end` scroll, the mouse wheel scrolls, and
 dragging copies lines. `e` and `E` jump to the next and previous error line, `o` opens the job in the browser,
 `r` reloads the log, and `esc` or `q` goes back. A job that has not finished has no log yet.
 

@@ -14,6 +14,7 @@ const jobLogResponse = "\ufeff2026-12-12T23:19:36.5048219Z Current runner versio
 	"2026-12-12T23:19:36.5077258Z ##[endgroup]\n" +
 	"2026-12-12T23:19:37.1000000Z ##[command]go test ./...\n" +
 	"2026-12-12T23:19:37.2000000Z \x1b[36;1mcolored\x1b[0m output\n" +
+	"2026-12-12T23:19:37.3000000Z [command]/usr/bin/git version\n" +
 	"a continuation without a timestamp\n" +
 	"2026-12-12T23:19:38.0000000Z ##[warning]Cache missed\n" +
 	"2026-12-12T23:19:38.5000000Z ##[notice]Using fallback\n" +
@@ -40,7 +41,8 @@ func TestJobLogAsksForTheJobsLogAndParsesItsLines(t *testing.T) {
 		{Time: logTime(36, 507212900), Kind: workflows.LogLinePlain, Text: "Hosted Compute Agent"},
 		{Time: logTime(37, 100000000), Kind: workflows.LogLineCommand, Text: "go test ./..."},
 		{Time: logTime(37, 200000000), Kind: workflows.LogLinePlain, Text: "colored output"},
-		{Time: logTime(37, 200000000), Kind: workflows.LogLinePlain, Text: "a continuation without a timestamp"},
+		{Time: logTime(37, 300000000), Kind: workflows.LogLineCommand, Text: "/usr/bin/git version"},
+		{Time: logTime(37, 300000000), Kind: workflows.LogLinePlain, Text: "a continuation without a timestamp"},
 		{Time: logTime(38, 0), Kind: workflows.LogLineWarning, Text: "Cache missed"},
 		{Time: logTime(38, 500000000), Kind: workflows.LogLineNotice, Text: "Using fallback"},
 		{Time: logTime(39, 0), Kind: workflows.LogLineDebug, Text: "Evaluating condition"},

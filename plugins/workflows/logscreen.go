@@ -13,7 +13,10 @@ import (
 	"github.com/ghmeier/pr-tui/internal/ui"
 )
 
-const landingContextLines = 2
+const (
+	contextLinesAboveStep  = 2
+	contextLinesBelowError = 2
+)
 
 const logTabWidth = 4
 
@@ -40,6 +43,7 @@ type logScreen struct {
 	width        int
 	height       int
 	drawn        []string
+	drawnKinds   []LogLineKind
 	lineStarts   []int
 	viewport     ui.Viewport
 	mouse        ui.LineMouse
@@ -123,15 +127,19 @@ func (screen *logScreen) show(lines []LogLine) {
 	screen.mouse.Selection.Clear()
 	if !screen.landed && len(lines) > 0 {
 		screen.landed = true
-		screen.revealLine(screen.landingLine(), landingContextLines)
+		screen.landOnStartingLine()
 	}
 }
 
-func (screen *logScreen) landingLine() int {
+func (screen *logScreen) landOnStartingLine() {
 	if len(screen.errorLines) > 0 {
-		screen.jumpedTo = screen.errorLines[0]
-		return screen.errorLines[0]
+		screen.revealError(screen.errorLines[0])
+		return
 	}
+	screen.viewport.Offset = max(0, screen.lineStarts[screen.failedStepLine()]-contextLinesAboveStep)
+}
+
+func (screen *logScreen) failedStepLine() int {
 	for _, step := range screen.job.Steps {
 		if step.Status != RunStatusFailed || step.StartedAt.IsZero() {
 			continue
@@ -143,18 +151,21 @@ func (screen *logScreen) landingLine() int {
 	return 0
 }
 
-func (screen *logScreen) revealLine(line, context int) {
-	screen.viewport.Offset = max(0, screen.lineStarts[line]-context)
+func (screen *logScreen) revealError(line int) {
+	screen.jumpedTo = line
+	screen.viewport.Offset = max(0, screen.lineStarts[line]-(screen.rows()-1-contextLinesBelowError))
 }
 
 func (screen *logScreen) draw() {
 	screen.drawn = screen.drawn[:0]
+	screen.drawnKinds = screen.drawnKinds[:0]
 	screen.lineStarts = screen.lineStarts[:0]
 	for _, line := range screen.lines {
 		screen.lineStarts = append(screen.lineStarts, len(screen.drawn))
 		text := strings.ReplaceAll(line.Text, "\t", strings.Repeat(" ", logTabWidth))
 		for _, wrapped := range strings.Split(ansi.Wrap(text, max(screen.width, 1), ""), "\n") {
-			screen.drawn = append(screen.drawn, logLineStyle(line.Kind).Render(wrapped))
+			screen.drawn = append(screen.drawn, wrapped)
+			screen.drawnKinds = append(screen.drawnKinds, line.Kind)
 		}
 	}
 }
@@ -233,8 +244,7 @@ func (screen *logScreen) jumpToError(direction int) tea.Cmd {
 	if index < 0 {
 		return screen.selection.Run(plugin.Effect{Notice: "No more errors"})
 	}
-	screen.jumpedTo = screen.errorLines[index]
-	screen.revealLine(screen.jumpedTo, 0)
+	screen.revealError(screen.errorLines[index])
 	return nil
 }
 
@@ -274,7 +284,11 @@ func (screen *logScreen) View(width, height int) string {
 	var body []string
 	switch {
 	case len(screen.lines) > 0:
-		body = screen.viewport.Visible(screen.drawn, screen.rows())
+		visible := screen.viewport.Visible(screen.drawn, screen.rows())
+		body = make([]string, len(visible))
+		for index, row := range visible {
+			body[index] = logLineStyle(screen.drawnKinds[screen.viewport.Offset+index]).Render(row)
+		}
 		body = screen.mouse.Selection.Highlighted(body, screen.viewport.Offset, width)
 	case screen.loading:
 		body = []string{ui.DimStyle.Render("Loading log…")}
