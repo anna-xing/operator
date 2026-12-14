@@ -44,6 +44,9 @@ func runsBoard(provider Provider, configured section) plugin.Board {
 			{Key: "enter", Label: "jobs", Run: func(selection plugin.Selection) plugin.Effect {
 				return plugin.Effect{Screen: newRunScreen(provider, runOf(selection.Row), selection)}
 			}},
+			{Key: "L", Label: "log", Run: func(selection plugin.Selection) plugin.Effect {
+				return plugin.Effect{Screen: newLogScreenForRun(provider, runOf(selection.Row), selection)}
+			}},
 			{Key: "x", Label: "re-run", Run: func(selection plugin.Selection) plugin.Effect {
 				return rerunEffect(provider, runOf(selection.Row))
 			}},

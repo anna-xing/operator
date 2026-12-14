@@ -80,3 +80,13 @@ func TestEveryStatusHasADistinctMarkAndName(t *testing.T) {
 		t.Fatalf("marks = %v, names = %v", marks, names)
 	}
 }
+
+func TestStepDurationOfAStepThatFinishedInTheSecondItStartedIsZero(t *testing.T) {
+	step := Step{Status: RunStatusSucceeded, StartedAt: at(12, 0), CompletedAt: at(12, 0)}
+
+	duration := step.duration(at(18, 0))
+
+	if duration != 0 {
+		t.Fatalf("duration = %v", duration)
+	}
+}

@@ -97,7 +97,7 @@ func TestMovingTheCursorShowsTheStepsOfTheJobItReaches(t *testing.T) {
 	assertShows(t, model, jobs[0].Steps[0].Name)
 	assertHides(t, model, jobs[1].Steps[0].Name)
 
-	plugintest.Press(t, model, "j")
+	plugintest.Press(t, model, "j", "j", "j")
 
 	assertShows(t, model, jobs[1].Steps[0].Name)
 	assertHides(t, model, jobs[0].Steps[0].Name)
@@ -136,7 +136,7 @@ func TestOpenKeyOpensTheSelectedJobAndFallsBackToTheRun(t *testing.T) {
 	jobs := provider.jobs[run.ID]
 
 	model := openedScreen(t, provider)
-	plugintest.Press(t, model, "j", "o")
+	plugintest.Press(t, model, "j", "j", "j", "o")
 
 	if len(*calls) != 1 || (*calls)[0][1] != jobs[1].URL {
 		t.Fatalf("commands run = %v", *calls)
@@ -170,9 +170,28 @@ func TestRunScreenStatusSaysWhichJobTheCursorIsOn(t *testing.T) {
 	jobs := provider.jobs[provider.runs[storefrontRepository][1].ID]
 	model := openedScreen(t, provider)
 
+	plugintest.Press(t, model, "down", "down", "down")
+
+	assertShows(t, model, fmt.Sprintf("job 2 of %d", len(jobs)))
+}
+
+func TestRunScreenCursorMovesThroughTheStepsOfAJobAndThenToTheNextJob(t *testing.T) {
+	provider := newFakeProvider()
+	jobs := provider.jobs[provider.runs[storefrontRepository][1].ID]
+	model := openedScreen(t, provider)
+
+	plugintest.Press(t, model, "down", "down")
+
+	assertShows(t, model, fmt.Sprintf("job 1 of %d · step 2 of %d", len(jobs), len(jobs[0].Steps)))
+
 	plugintest.Press(t, model, "down")
 
 	assertShows(t, model, fmt.Sprintf("job 2 of %d", len(jobs)))
+	assertHides(t, model, "· step")
+
+	plugintest.Press(t, model, "up")
+
+	assertShows(t, model, fmt.Sprintf("job 1 of %d · step 2 of %d", len(jobs), len(jobs[0].Steps)))
 }
 
 func TestRunScreenSaysWhenARunHasNoJobs(t *testing.T) {

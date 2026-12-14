@@ -1,10 +1,13 @@
 package workflows
 
 import (
+	"fmt"
 	"slices"
 	"sort"
 	"strings"
 
+	"github.com/charmbracelet/bubbles/cursor"
+	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
@@ -21,10 +24,10 @@ const (
 const logTabWidth = 4
 
 type logLoadedMessage struct {
-	jobID    int64
 	sequence int
 	job      Job
 	lines    []LogLine
+	noJobs   bool
 	err      error
 }
 
@@ -32,10 +35,11 @@ type logScreen struct {
 	provider     Provider
 	run          Run
 	job          Job
+	choosesJob   bool
+	startingStep *Step
 	selection    plugin.Selection
 	loadsStarted int
-	loading      bool
-	failed       bool
+	state        logState
 	landed       bool
 	lines        []LogLine
 	errorLines   []int
@@ -47,12 +51,46 @@ type logScreen struct {
 	lineStarts   []int
 	viewport     ui.Viewport
 	mouse        ui.LineMouse
+	search       logSearch
 }
 
-func newLogScreen(provider Provider, run Run, job Job, selection plugin.Selection) *logScreen {
+type logSearch struct {
+	input   textinput.Model
+	query   string
+	matches []int
+	current int
+}
+
+type logState int
+
+const (
+	logLoading logState = iota
+	logFailed
+	logNoJobs
+	logLoaded
+)
+
+func newLogScreen(provider Provider, run Run, job Job, startingStep *Step, selection plugin.Selection) *logScreen {
+	input := textinput.New()
+	input.Prompt = "/"
+	input.Cursor.SetMode(cursor.CursorStatic)
 	return &logScreen{
-		provider: provider, run: run, job: job, selection: selection, loading: true, jumpedTo: -1, width: 120, height: 30,
+		provider: provider, run: run, job: job, startingStep: startingStep, selection: selection, jumpedTo: -1,
+		width: 120, height: 30, search: logSearch{input: input, current: -1},
 	}
+}
+
+func newLogScreenForRun(provider Provider, run Run, selection plugin.Selection) *logScreen {
+	screen := newLogScreen(provider, run, Job{}, nil, selection)
+	screen.choosesJob = true
+	return screen
+}
+
+func jobToRead(jobs []Job) Job {
+	if index := slices.IndexFunc(jobs, func(job Job) bool { return job.Status == RunStatusFailed }); index >= 0 {
+		return jobs[index]
+	}
+	return jobs[0]
 }
 
 func (screen *logScreen) Init() tea.Cmd {
@@ -60,18 +98,24 @@ func (screen *logScreen) Init() tea.Cmd {
 }
 
 func (screen *logScreen) load() tea.Cmd {
-	run, job := screen.run, screen.job
+	run, job, choosesJob := screen.run, screen.job, screen.choosesJob
 	screen.loadsStarted++
 	sequence := screen.loadsStarted
 	return func() tea.Msg {
-		message := logLoadedMessage{jobID: job.ID, sequence: sequence, job: job}
-		if !job.Status.finished() {
+		message := logLoadedMessage{sequence: sequence, job: job}
+		if choosesJob || !job.Status.finished() {
 			jobs, err := screen.provider.Jobs(run)
 			if err != nil {
 				message.err = err
 				return message
 			}
-			if index := slices.IndexFunc(jobs, func(listed Job) bool { return listed.ID == job.ID }); index >= 0 {
+			if choosesJob {
+				if len(jobs) == 0 {
+					message.noJobs = true
+					return message
+				}
+				message.job = jobToRead(jobs)
+			} else if index := slices.IndexFunc(jobs, func(listed Job) bool { return listed.ID == job.ID }); index >= 0 {
 				message.job = jobs[index]
 			}
 			if !message.job.Status.finished() {
@@ -96,25 +140,30 @@ func (screen *logScreen) Update(message tea.Msg) (plugin.Screen, tea.Cmd) {
 func (screen *logScreen) update(message tea.Msg) (plugin.Screen, tea.Cmd) {
 	switch message := message.(type) {
 	case logLoadedMessage:
-		if message.jobID != screen.job.ID || message.sequence != screen.loadsStarted {
+		if message.sequence != screen.loadsStarted {
 			return screen, nil
 		}
-		screen.loading = false
-		screen.failed = message.err != nil
 		if message.err != nil {
+			screen.state = logFailed
 			return screen, screen.selection.Run(plugin.Effect{Notice: "Failed: " + ui.FirstLine(message.err)})
 		}
+		if message.noJobs {
+			screen.state = logNoJobs
+			return screen, nil
+		}
+		screen.state = logLoaded
 		screen.job = message.job
-		screen.show(message.lines)
+		screen.choosesJob = false
+		return screen, screen.show(message.lines)
 	case tea.MouseMsg:
 		return screen, screen.handleMouse(message)
 	case tea.KeyMsg:
-		return screen.handleKey(message.String())
+		return screen.handleKey(message)
 	}
 	return screen, nil
 }
 
-func (screen *logScreen) show(lines []LogLine) {
+func (screen *logScreen) show(lines []LogLine) tea.Cmd {
 	screen.lines = lines
 	screen.errorLines = nil
 	for index, line := range lines {
@@ -125,13 +174,30 @@ func (screen *logScreen) show(lines []LogLine) {
 	screen.jumpedTo = -1
 	screen.draw()
 	screen.mouse.Selection.Clear()
+	screen.findMatches()
 	if !screen.landed && len(lines) > 0 {
 		screen.landed = true
-		screen.landOnStartingLine()
+		return screen.landOnStartingLine()
 	}
+	return nil
 }
 
-func (screen *logScreen) landOnStartingLine() {
+func (screen *logScreen) landOnStartingLine() tea.Cmd {
+	step := screen.stepToStartAt()
+	if step != nil {
+		if line := screen.firstLineFrom(*step); line >= 0 {
+			screen.viewport.Offset = max(0, screen.lineStarts[line]-contextLinesAboveStep)
+			return nil
+		}
+	}
+	screen.landOnJob()
+	if step != nil {
+		return screen.selection.Run(plugin.Effect{Notice: step.Name + " has no log lines"})
+	}
+	return nil
+}
+
+func (screen *logScreen) landOnJob() {
 	if len(screen.errorLines) > 0 {
 		screen.revealError(screen.errorLines[0])
 		return
@@ -139,12 +205,29 @@ func (screen *logScreen) landOnStartingLine() {
 	screen.viewport.Offset = max(0, screen.lineStarts[screen.failedStepLine()]-contextLinesAboveStep)
 }
 
+func (screen *logScreen) stepToStartAt() *Step {
+	if screen.startingStep == nil {
+		return nil
+	}
+	if index := slices.IndexFunc(screen.job.Steps, func(step Step) bool { return step.Name == screen.startingStep.Name }); index >= 0 {
+		return &screen.job.Steps[index]
+	}
+	return screen.startingStep
+}
+
+func (screen *logScreen) firstLineFrom(step Step) int {
+	if step.StartedAt.IsZero() {
+		return -1
+	}
+	return slices.IndexFunc(screen.lines, func(line LogLine) bool { return !line.Time.Before(step.StartedAt) })
+}
+
 func (screen *logScreen) failedStepLine() int {
 	for _, step := range screen.job.Steps {
-		if step.Status != RunStatusFailed || step.StartedAt.IsZero() {
+		if step.Status != RunStatusFailed {
 			continue
 		}
-		if index := slices.IndexFunc(screen.lines, func(line LogLine) bool { return !line.Time.Before(step.StartedAt) }); index >= 0 {
+		if index := screen.firstLineFrom(step); index >= 0 {
 			return index
 		}
 	}
@@ -195,8 +278,12 @@ func (screen *logScreen) handleMouse(event tea.MouseMsg) tea.Cmd {
 	return nil
 }
 
-func (screen *logScreen) handleKey(key string) (plugin.Screen, tea.Cmd) {
+func (screen *logScreen) handleKey(message tea.KeyMsg) (plugin.Screen, tea.Cmd) {
 	screen.mouse.Selection.Clear()
+	if screen.Typing() {
+		return screen, screen.handleSearchKey(message)
+	}
+	key := message.String()
 	switch key {
 	case "k":
 		key = "up"
@@ -207,8 +294,21 @@ func (screen *logScreen) handleKey(key string) (plugin.Screen, tea.Cmd) {
 		return screen, nil
 	}
 	switch key {
-	case "esc", "q":
+	case "esc":
+		if screen.search.query == "" {
+			return nil, nil
+		}
+		screen.clearSearch()
+	case "q":
 		return nil, nil
+	case "/":
+		screen.search.input.SetValue(screen.search.query)
+		screen.search.input.CursorEnd()
+		return screen, screen.search.input.Focus()
+	case "n":
+		return screen, screen.jumpToMatch(1)
+	case "N":
+		return screen, screen.jumpToMatch(-1)
 	case "e":
 		return screen, screen.jumpToError(1)
 	case "E":
@@ -216,11 +316,95 @@ func (screen *logScreen) handleKey(key string) (plugin.Screen, tea.Cmd) {
 	case "o":
 		return screen, screen.selection.Run(openInBrowser(screen.urlToOpen()))
 	case "r":
-		screen.loading = true
+		screen.state = logLoading
 		return screen, screen.load()
 	}
 	return screen, nil
 }
+
+func (screen *logScreen) handleSearchKey(message tea.KeyMsg) tea.Cmd {
+	switch message.String() {
+	case "esc":
+		screen.search.input.Blur()
+		screen.clearSearch()
+		return nil
+	case "enter":
+		screen.search.input.Blur()
+		screen.search.query = screen.search.input.Value()
+		screen.findMatches()
+		return screen.jumpToMatch(1)
+	}
+	var command tea.Cmd
+	screen.search.input, command = screen.search.input.Update(message)
+	return command
+}
+
+func (screen *logScreen) clearSearch() {
+	screen.search.input.SetValue("")
+	screen.search.query = ""
+	screen.findMatches()
+}
+
+func (screen *logScreen) findMatches() {
+	screen.search.matches = nil
+	screen.search.current = -1
+	if screen.search.query == "" {
+		return
+	}
+	wanted := strings.ToLower(screen.search.query)
+	for index, line := range screen.lines {
+		if strings.Contains(strings.ToLower(line.Text), wanted) {
+			screen.search.matches = append(screen.search.matches, index)
+		}
+	}
+}
+
+func (screen *logScreen) jumpToMatch(direction int) tea.Cmd {
+	if screen.search.query == "" {
+		return nil
+	}
+	if len(screen.search.matches) == 0 {
+		return screen.selection.Run(plugin.Effect{Notice: "No matches"})
+	}
+	count := len(screen.search.matches)
+	position := (screen.search.current + direction + count) % count
+	if screen.search.current < 0 {
+		top := screen.lineAtDrawnRow(screen.viewport.Offset)
+		after := sort.SearchInts(screen.search.matches, top)
+		position = after % count
+		if direction < 0 {
+			position = (after - 1 + count) % count
+		}
+	}
+	screen.search.current = position
+	screen.jumpedTo = -1
+	screen.viewport.Offset = max(0, screen.lineStarts[screen.search.matches[position]]-screen.rows()/3)
+	return nil
+}
+
+func (screen *logScreen) styledRow(row string, kind LogLineKind) string {
+	style := logLineStyle(kind)
+	if screen.search.query == "" {
+		return style.Render(row)
+	}
+	lowered := strings.ToLower(row)
+	if len(lowered) != len(row) {
+		return style.Render(row)
+	}
+	wanted := strings.ToLower(screen.search.query)
+	var styled strings.Builder
+	for {
+		index := strings.Index(lowered, wanted)
+		if index < 0 {
+			break
+		}
+		styled.WriteString(style.Render(row[:index]) + ui.SelectedStyle.Render(row[index:index+len(wanted)]))
+		row, lowered = row[index+len(wanted):], lowered[index+len(wanted):]
+	}
+	return styled.String() + style.Render(row)
+}
+
+func (screen *logScreen) Typing() bool { return screen.search.input.Focused() }
 
 func (screen *logScreen) urlToOpen() string {
 	if screen.job.URL != "" {
@@ -262,11 +446,20 @@ func (screen *logScreen) referenceLine() int {
 }
 
 func (screen *logScreen) Status() string {
+	if screen.search.query != "" && len(screen.search.matches) == 0 {
+		return "no matches"
+	}
+	if screen.search.current >= 0 {
+		return fmt.Sprintf("match %d of %d", screen.search.current+1, len(screen.search.matches))
+	}
 	return screen.viewport.Position(len(screen.drawn), screen.rows())
 }
 
 func (screen *logScreen) Help() []string {
-	return []string{"↑/↓", "scroll", "pgup/pgdn", "page", "e/E", "error", "o", "open", "r", "reload"}
+	if screen.Typing() {
+		return []string{"enter", "search", "esc", "cancel"}
+	}
+	return []string{"↑/↓", "scroll", "pgup/pgdn", "page", "/", "search", "n/N", "match", "e/E", "error", "o", "open", "r", "reload"}
 }
 
 func (screen *logScreen) View(width, height int) string {
@@ -279,7 +472,10 @@ func (screen *logScreen) View(width, height int) string {
 			screen.viewport.Offset = screen.lineStarts[top]
 		}
 	}
-	header := ui.BoldStyle.Render(screen.run.Repository.FullName()+"  "+screen.job.Name) + "  " + screen.job.Status.mark() + " " + screen.job.Status.name()
+	header := ui.BoldStyle.Render(screen.run.Repository.FullName())
+	if screen.job.Name != "" {
+		header = ui.BoldStyle.Render(screen.run.Repository.FullName()+"  "+screen.job.Name) + "  " + screen.job.Status.mark() + " " + screen.job.Status.name()
+	}
 
 	var body []string
 	switch {
@@ -287,17 +483,26 @@ func (screen *logScreen) View(width, height int) string {
 		visible := screen.viewport.Visible(screen.drawn, screen.rows())
 		body = make([]string, len(visible))
 		for index, row := range visible {
-			body[index] = logLineStyle(screen.drawnKinds[screen.viewport.Offset+index]).Render(row)
+			body[index] = screen.styledRow(row, screen.drawnKinds[screen.viewport.Offset+index])
 		}
 		body = screen.mouse.Selection.Highlighted(body, screen.viewport.Offset, width)
-	case screen.loading:
+	case screen.state == logLoading:
 		body = []string{ui.DimStyle.Render("Loading log…")}
-	case screen.failed:
+	case screen.state == logFailed:
 		body = []string{ui.DimStyle.Render("The log failed to load.")}
+	case screen.state == logNoJobs:
+		body = []string{ui.DimStyle.Render("This run has no jobs.")}
 	case !screen.job.Status.finished():
 		body = []string{ui.DimStyle.Render("Logs are available once " + screen.job.Name + " finishes.")}
 	default:
 		body = []string{ui.DimStyle.Render("This log is empty.")}
+	}
+	if screen.Typing() {
+		screen.search.input.Width = max(width-ansi.StringWidth(screen.search.input.Prompt)-1, 1)
+		for len(body) < screen.rows() {
+			body = append(body, "")
+		}
+		body[screen.rows()-1] = screen.search.input.View()
 	}
 	return strings.Join(append([]string{header}, body...), "\n")
 }
