@@ -2,7 +2,9 @@ package workflows
 
 import (
 	"fmt"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/ghmeier/pr-tui/internal/plugin"
 	"github.com/ghmeier/pr-tui/internal/plugin/plugintest"
@@ -22,8 +24,10 @@ func logWithErrorsAt(lineCount int, errorLines ...int) []LogLine {
 func openedLog(t *testing.T, provider *fakeProvider, jobIndex int) *plugin.Model {
 	t.Helper()
 	model := openedScreen(t, provider)
-	for range jobIndex {
-		plugintest.Press(t, model, "j")
+	for _, job := range provider.jobs[provider.runs[storefrontRepository][1].ID][:jobIndex] {
+		for range len(job.Steps) + 1 {
+			plugintest.Press(t, model, "j")
+		}
 	}
 	plugintest.Press(t, model, "enter")
 	return model
@@ -76,4 +80,92 @@ func TestOpeningAnUnfinishedJobsLogSaysItIsNotAvailableYetWithoutFetchingIt(t *t
 	if len(provider.jobLogRequests) != 0 {
 		t.Fatalf("the log of an unfinished job was requested: %v", provider.jobLogRequests)
 	}
+}
+
+func logWithTexts(texts ...string) []LogLine {
+	lines := make([]LogLine, len(texts))
+	for index, text := range texts {
+		lines[index] = LogLine{Time: at(12, 2), Text: text}
+	}
+	return lines
+}
+
+func TestSearchJumpsToTheFirstMatchBelowTheTopAndNextWrapsAround(t *testing.T) {
+	provider := newFakeProvider()
+	failed := provider.jobs[provider.runs[storefrontRepository][1].ID][1]
+	lines := logWithErrorsAt(300, 280)
+	for _, index := range []int{40, 120, 200} {
+		lines[index].Text = fmt.Sprintf("Needle at %d", index)
+	}
+	provider.jobLogs[failed.ID] = lines
+	model := openedLog(t, provider, 1)
+	plugintest.Press(t, model, "home", "/")
+
+	plugintest.Press(t, model, strings.Split("needle", "")...)
+
+	assertShows(t, model, "/needle")
+
+	plugintest.Press(t, model, "enter")
+
+	assertShows(t, model, "Needle at 40", "match 1 of 3")
+
+	plugintest.Press(t, model, "n", "n")
+
+	assertShows(t, model, "Needle at 200", "match 3 of 3")
+
+	plugintest.Press(t, model, "n")
+
+	assertShows(t, model, "Needle at 40", "match 1 of 3")
+}
+
+func TestSearchWithoutAMatchSaysSoAndEscapeClearsTheQueryBeforeLeaving(t *testing.T) {
+	provider := newFakeProvider()
+	failed := provider.jobs[provider.runs[storefrontRepository][1].ID][1]
+	provider.jobLogs[failed.ID] = logWithErrorsAt(50, 10)
+	model := openedLog(t, provider, 1)
+
+	plugintest.Press(t, model, "/")
+	plugintest.Press(t, model, strings.Split("absent", "")...)
+	plugintest.Press(t, model, "enter")
+
+	assertShows(t, model, "No matches")
+
+	plugintest.Press(t, model, "esc")
+
+	assertShows(t, model, failed.Name)
+	assertHides(t, model, "no matches")
+
+	plugintest.Press(t, model, "esc")
+
+	assertHides(t, model, "output 1")
+}
+
+func TestEnterOnAStepOpensTheLogWithTheStepsFirstLineNearTheTop(t *testing.T) {
+	provider := newFakeProvider()
+	run := provider.runs[storefrontRepository][1]
+	provider.jobs[run.ID][0].Steps[1].StartedAt = at(12, 0).Add(150 * time.Second)
+	lines := logWithErrorsAt(300)
+	for index := range lines {
+		lines[index].Time = at(12, 0).Add(time.Duration(index) * time.Second)
+	}
+	provider.jobLogs[provider.jobs[run.ID][0].ID] = lines
+	model := openedScreen(t, provider)
+	plugintest.Press(t, model, "j", "j")
+
+	plugintest.Press(t, model, "enter")
+
+	assertShows(t, model, "output 148", "output 150")
+	assertHides(t, model, "output 147")
+}
+
+func TestLogKeyOnARunOpensTheLogOfItsFailedJobOnTheError(t *testing.T) {
+	provider := newFakeProvider()
+	failed := provider.jobs[provider.runs[storefrontRepository][1].ID][1]
+	provider.jobLogs[failed.ID] = logWithErrorsAt(300, 120)
+	model := startedModel(t, provider, "")
+
+	plugintest.Press(t, model, "L")
+
+	assertShows(t, model, failed.Name, "failure 0")
+	assertHides(t, model, "output 5")
 }

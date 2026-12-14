@@ -397,6 +397,7 @@ they failed, 🟡 while they run, and ⏳ when none have started. Its state read
 | Key | Action |
 | --- | --- |
 | `enter` | Open the run's jobs; on a workflow, the jobs of its latest run |
+| `L` | On a run, open the log of its first failed job, or of its first job when none failed |
 | `o` | Open the run, the workflow, or the queued pull request in the browser |
 | `x` | On a workflow, fill in a form and start a manual run; on a finished run, run it again |
 | `f` | Filter by repository and by workflow |
@@ -420,14 +421,16 @@ reloads.
 jobs (`a`), and asks for a confirmation before doing either. A run that is still queued or running
 only shows a notice.
 
-On the jobs screen, `j`/`k` or the arrow keys move between jobs and show the steps of the
-selected one, `enter` opens the selected job's log, `o` opens the selected job in the browser, `r` reloads the
-jobs, and `esc` or `q` goes back.
+On the jobs screen, `j`/`k` or the arrow keys move through the jobs and, one by one, through the steps of the
+selected job, `enter` opens the selected job's log, or the log at the selected step's first line, `o` opens the
+job in the browser, `r` reloads the jobs, and `esc` or `q` goes back.
 
 The log screen opens on the job's first error line, placed near the bottom of the view so the output before it shows, or on
 the start of its first failed step when the log has no error line. `j`/`k`, the arrow keys, `pgup`/`pgdn`, `home`, and `end` scroll, the mouse wheel scrolls, and
-dragging copies lines. `e` and `E` jump to the next and previous error line, `o` opens the job in the browser,
-`r` reloads the log, and `esc` or `q` goes back. A job that has not finished has no log yet.
+dragging copies lines. `/` searches the log, ignoring case: `enter` keeps the query and jumps to the first match below the top of the view,
+`n` and `N` go to the next and previous match, the status line shows which match you are on, and `esc` clears the query.
+`e` and `E` jump to the next and previous error line, `o` opens the job in the browser,
+`r` reloads the log, and `esc` or `q` goes back. A step without a start time has no log lines, so opening it lands where the job opens. A job that has not finished has no log yet.
 
 ## Tools for agents
 
