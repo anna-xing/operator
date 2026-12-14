@@ -245,7 +245,7 @@ func TestRunAsksForTheRunByIDAndParsesIt(t *testing.T) {
 
 func TestJobsAsksForTheRunsJobsAndParsesTheirSteps(t *testing.T) {
 	stub := stubShell(t, `{"jobs": [
-  {"name": "build", "status": "completed", "conclusion": "success", "started_at": "2026-11-10T12:00:00Z",
+  {"id": 7001, "name": "build", "status": "completed", "conclusion": "success", "started_at": "2026-11-10T12:00:00Z",
    "completed_at": "2026-11-10T12:01:32Z", "html_url": "https://github.com/acme/storefront/actions/runs/11/job/1",
    "steps": [
      {"name": "Check out", "status": "completed", "conclusion": "success", "started_at": "2026-11-10T12:00:00Z", "completed_at": "2026-11-10T12:00:05Z"},
@@ -260,7 +260,7 @@ func TestJobsAsksForTheRunsJobsAndParsesTheirSteps(t *testing.T) {
 		t.Fatalf("jobs = %+v, error = %v", jobs, err)
 	}
 	build := jobs[0]
-	if build.Name != "build" || build.Status != workflows.RunStatusSucceeded || build.URL != "https://github.com/acme/storefront/actions/runs/11/job/1" ||
+	if build.ID != 7001 || build.Name != "build" || build.Status != workflows.RunStatusSucceeded || build.URL != "https://github.com/acme/storefront/actions/runs/11/job/1" ||
 		build.CompletedAt.Sub(build.StartedAt) != 92*time.Second {
 		t.Fatalf("build = %+v", build)
 	}

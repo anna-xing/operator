@@ -121,6 +121,12 @@ func (screen *runScreen) handleKey(key string) (plugin.Screen, tea.Cmd) {
 		screen.moveCursor(-1)
 	case "down", "j":
 		screen.moveCursor(1)
+	case "enter":
+		if screen.loading || screen.failed || len(screen.jobs) == 0 {
+			return screen, nil
+		}
+		log := newLogScreen(screen.provider, screen.run, screen.jobs[screen.cursor], screen.selection)
+		return screen, screen.selection.Run(plugin.Effect{Screen: log})
 	case "o":
 		return screen, screen.selection.Run(openInBrowser(screen.urlToOpen()))
 	case "r":
@@ -176,7 +182,7 @@ func (screen *runScreen) Status() string {
 }
 
 func (screen *runScreen) Help() []string {
-	return []string{"↑/↓", "job", "o", "open", "r", "reload"}
+	return []string{"↑/↓", "job", "enter", "log", "o", "open", "r", "reload"}
 }
 
 func (screen *runScreen) View(width, height int) string {

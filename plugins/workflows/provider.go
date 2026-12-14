@@ -9,6 +9,7 @@ type Provider interface {
 	LatestRun(workflow Workflow) (Run, bool, error)
 	Run(run Run) (Run, error)
 	Jobs(run Run) ([]Job, error)
+	JobLog(run Run, job Job) ([]LogLine, error)
 	MergeQueue(repository Repository) ([]QueueEntry, error)
 	StartWorkflow(workflow Workflow, branch string, inputs map[string]string) error
 	Rerun(run Run, failedOnly bool) error

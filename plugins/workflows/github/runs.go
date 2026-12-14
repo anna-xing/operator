@@ -243,6 +243,7 @@ func (github *provider) Jobs(run workflows.Run) ([]workflows.Job, error) {
 	}
 	var response struct {
 		Jobs []struct {
+			ID          int64     `json:"id"`
 			Name        string    `json:"name"`
 			Status      string    `json:"status"`
 			Conclusion  string    `json:"conclusion"`
@@ -264,7 +265,7 @@ func (github *provider) Jobs(run workflows.Run) ([]workflows.Job, error) {
 	jobs := make([]workflows.Job, len(response.Jobs))
 	for index, job := range response.Jobs {
 		jobs[index] = workflows.Job{
-			Name: job.Name, Status: statusOf(job.Status, job.Conclusion), StartedAt: job.StartedAt, CompletedAt: job.CompletedAt, URL: job.URL,
+			ID: job.ID, Name: job.Name, Status: statusOf(job.Status, job.Conclusion), StartedAt: job.StartedAt, CompletedAt: job.CompletedAt, URL: job.URL,
 		}
 		for _, step := range job.Steps {
 			jobs[index].Steps = append(jobs[index].Steps, workflows.Step{
