@@ -3,6 +3,7 @@ package workflows
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -195,5 +196,77 @@ func TestToolListingMarksListWorkflowsReadOnlyAndStartWorkflowNot(t *testing.T) 
 	}
 	if readOnly, found := hints["start_workflow"]; !found || readOnly {
 		t.Fatalf("hints = %v", hints)
+	}
+}
+
+func readJobLog(t *testing.T, client *plugintest.ToolClient, arguments map[string]any) (jobLogResult, bool, string) {
+	t.Helper()
+	text, failed := client.Call(t, "read_job_log", arguments)
+	var result jobLogResult
+	if !failed {
+		if err := json.Unmarshal([]byte(text), &result); err != nil {
+			t.Fatalf("read_job_log = %q, err = %v", text, err)
+		}
+	}
+	return result, failed, text
+}
+
+func TestReadJobLogReportsEachFailedJobsFailedStepsErrorsWithTheirStepsAndTheTailOfTheLog(t *testing.T) {
+	provider := newFakeProvider()
+	run := provider.runs[storefrontRepository][1]
+	succeeded := Job{ID: 9100, Name: "lint", Status: RunStatusSucceeded}
+	failed := Job{
+		ID: 9101, Name: "test", Status: RunStatusFailed, StartedAt: at(11, 0), CompletedAt: at(11, 12),
+		Steps: []Step{
+			{Name: "Install", Status: RunStatusSucceeded, StartedAt: at(11, 0), CompletedAt: at(11, 3)},
+			{Name: "Test", Status: RunStatusFailed, StartedAt: at(11, 3), CompletedAt: at(11, 12)},
+			{Name: "Skipped step", Status: RunStatusSkipped},
+		},
+	}
+	provider.jobs[run.ID] = []Job{succeeded, failed}
+	provider.jobLogs[failed.ID] = []LogLine{
+		{Time: at(11, 0), Text: "installing"},
+		{Time: at(11, 1), Kind: LogLineError, Text: "registry unreachable"},
+		{Time: at(11, 4), Text: "running tests"},
+		{Time: at(11, 5), Kind: LogLineError, Text: "TestCart failed"},
+		{Time: at(11, 6), Kind: LogLineGroup, Text: "summary"},
+	}
+	client := servedTools(t, provider, "")
+
+	result, failedCall, text := readJobLog(t, client, map[string]any{"repository": storefrontRepository.FullName(), "run_id": run.ID, "lines": 2})
+
+	log := provider.jobLogs[failed.ID]
+	expected := []jobLogSummary{{
+		Name: failed.Name, Status: "failed", FailedSteps: []string{"Test"},
+		Errors: []jobLogError{{Step: "Install", Text: log[1].Text}, {Step: "Test", Text: log[3].Text}},
+		Tail:   log[3].Text + "\n" + log[4].Text,
+	}}
+	if failedCall || result.RunID != run.ID || !reflect.DeepEqual(result.Jobs, expected) {
+		t.Fatalf("result = %q, expected jobs %+v", text, expected)
+	}
+}
+
+func TestReadJobLogDoesNotFetchTheLogOfANamedJobThatIsStillRunning(t *testing.T) {
+	provider := newFakeProvider()
+	run := provider.runs[storefrontRepository][1]
+	running := Job{ID: 9200, Name: "test", Status: RunStatusRunning}
+	provider.jobs[run.ID] = []Job{running}
+	client := servedTools(t, provider, "")
+
+	result, failed, text := readJobLog(t, client, map[string]any{"repository": storefrontRepository.FullName(), "run_id": run.ID, "job": running.Name})
+
+	if failed || len(result.Jobs) != 1 || result.Jobs[0].Note == "" || len(provider.jobLogRequests) != 0 {
+		t.Fatalf("result = %q, failed = %v, log requests = %v", text, failed, provider.jobLogRequests)
+	}
+}
+
+func TestReadJobLogRefusesARepositoryThatIsNotConfigured(t *testing.T) {
+	provider := newFakeProvider()
+	client := servedTools(t, provider, "")
+
+	text, failed := client.Call(t, "read_job_log", map[string]any{"repository": "elsewhere/unlisted", "run_id": 1})
+
+	if !failed || !strings.Contains(text, "elsewhere/unlisted") || len(provider.jobLogRequests) != 0 {
+		t.Fatalf("result = %q, failed = %v", text, failed)
 	}
 }
