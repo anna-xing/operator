@@ -93,8 +93,8 @@ func startWorkflowTool(provider Provider, settings boardSettings) plugin.Tool {
 		Input:       startWorkflowInput{},
 		Run: func(call plugin.ToolCall) plugin.ToolResult {
 			request := call.Arguments.(startWorkflowInput)
-			repository, known := parseRepository(request.Repository)
-			if !known || !slices.Contains(settings.repositories, repository) {
+			repository, known := settings.configuredRepository(request.Repository)
+			if !known {
 				return plugin.ToolError(fmt.Errorf("%q is not one of the configured repositories; list_workflows has them; nothing was started", request.Repository))
 			}
 			if len(settings.agentWorkflows) == 0 {
@@ -216,8 +216,8 @@ func readJobLogTool(provider Provider, settings boardSettings) plugin.Tool {
 		Input:       readJobLogInput{},
 		Run: func(call plugin.ToolCall) plugin.ToolResult {
 			request := call.Arguments.(readJobLogInput)
-			repository, known := parseRepository(request.Repository)
-			if !known || !slices.Contains(settings.repositories, repository) {
+			repository, known := settings.configuredRepository(request.Repository)
+			if !known {
 				return plugin.ToolError(fmt.Errorf("%q is not one of the configured repositories; list_workflows has them", request.Repository))
 			}
 			if request.Lines < 0 || request.Lines > maximumJobLogLines {
