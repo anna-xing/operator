@@ -233,11 +233,11 @@ func (run Run) duration(now time.Time) time.Duration {
 }
 
 func (job Job) duration(now time.Time) time.Duration {
-	return elapsed(job.StartedAt, job.CompletedAt, job.CompletedAt.After(job.StartedAt), now)
+	return elapsed(job.StartedAt, job.CompletedAt, !job.CompletedAt.IsZero(), now)
 }
 
 func (step Step) duration(now time.Time) time.Duration {
-	return elapsed(step.StartedAt, step.CompletedAt, step.CompletedAt.After(step.StartedAt), now)
+	return elapsed(step.StartedAt, step.CompletedAt, !step.CompletedAt.IsZero(), now)
 }
 
 func elapsed(start, end time.Time, ended bool, now time.Time) time.Duration {
