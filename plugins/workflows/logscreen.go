@@ -41,7 +41,6 @@ type logScreen struct {
 	height       int
 	drawn        []string
 	lineStarts   []int
-	drawnWidth   int
 	viewport     ui.Viewport
 	mouse        ui.LineMouse
 }
@@ -158,7 +157,6 @@ func (screen *logScreen) draw() {
 			screen.drawn = append(screen.drawn, logLineStyle(line.Kind).Render(wrapped))
 		}
 	}
-	screen.drawnWidth = screen.width
 }
 
 func logLineStyle(kind LogLineKind) lipgloss.Style {
