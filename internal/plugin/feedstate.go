@@ -12,14 +12,14 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/ghmeier/pr-tui/internal/config"
+	"github.com/ghmeier/operator/internal/config"
 )
 
 var stateDirectory = config.StateDirectory
 
 var stateWriteDelay = 2 * time.Second
 
-func stateFileName(kind, configurationPath string) string {
+func StateFileName(kind, configurationPath string) string {
 	absolute, err := filepath.Abs(configurationPath)
 	if err != nil {
 		absolute = configurationPath
@@ -33,7 +33,7 @@ func stateFilePath(kind, configurationPath string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(directory, stateFileName(kind, configurationPath)), nil
+	return filepath.Join(directory, StateFileName(kind, configurationPath)), nil
 }
 
 func (host *Host) StatePath(kind string) (string, error) {

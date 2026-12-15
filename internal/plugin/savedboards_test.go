@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ghmeier/pr-tui/internal/plugin/plugintest"
-	"github.com/ghmeier/pr-tui/internal/ui"
+	"github.com/ghmeier/operator/internal/plugin/plugintest"
+	"github.com/ghmeier/operator/internal/ui"
 )
 
 type savedRow struct {
@@ -93,7 +93,7 @@ func finishedSession(t *testing.T, board Board, at time.Time) {
 }
 
 func savedBoardsPath(directory string) string {
-	return filepath.Join(directory, stateFileName("boards", testConfigurationPath))
+	return filepath.Join(directory, StateFileName("boards", testConfigurationPath))
 }
 
 var firstRunTime = time.Date(2026, 3, 10, 9, 0, 0, 0, time.UTC)

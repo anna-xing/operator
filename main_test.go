@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -8,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ghmeier/pr-tui/internal/config"
-	"github.com/ghmeier/pr-tui/internal/plugin"
+	"github.com/ghmeier/operator/internal/config"
+	"github.com/ghmeier/operator/internal/plugin"
 )
 
 // buildHostFromText writes the text as a configuration file and builds the host from it,
@@ -119,7 +120,7 @@ func TestBuildHostAcceptsEveryExampleInTheStarterConfiguration(t *testing.T) {
 	text = replaceInStarter(t, text, "plugins = [\"pull_requests\"]\n", "plugins = ["+strings.Join(names, ", ")+"]\n")
 	text = replaceInStarter(t, text, `repositories = ["~/git/your-repository"]`, "repositories = ["+strconv.Quote(checkout)+"]")
 	text = replaceInStarter(t, text, `database = ""`, "database = "+strconv.Quote(filepath.Join(directory, "events.db")))
-	for _, example := range []string{"[agent_plans]", "[agent_sessions]", "[watcher]", "[events]", "[workflows]", "[tickets]", "[mcp]", "[[workflows.sections]]"} {
+	for _, example := range []string{"[agent_plans]", "[agent_sessions]", "[operator]", "[events]", "[workflows]", "[tickets]", "[mcp]", "[[workflows.sections]]"} {
 		if !strings.Contains(text, "\n"+example+"\n") {
 			t.Fatalf("the starter has no %s table to try; the examples were not uncommented", example)
 		}
@@ -149,6 +150,10 @@ func TestBuildHostRejectsAPluginThatIsNotRegisteredAndListsTheRegisteredOnes(t *
 	assertRejectedNamingTheFileOnce(t, `plugins = ["calendar"]`, `"calendar"`, "pull_requests")
 }
 
+func TestBuildHostTellsAWatcherPluginThatItIsNowOperator(t *testing.T) {
+	assertRejectedNamingTheFileOnce(t, `plugins = ["watcher"]`, `"watcher"`, "[watcher] is now [operator]")
+}
+
 func TestBuildHostRejectsAProviderThatIsNotRegistered(t *testing.T) {
 	assertRejectedNamingTheFileOnce(t, "[pull_requests]\nprovider = \"gitlab\"\n", `"gitlab"`)
 }
@@ -156,4 +161,58 @@ func TestBuildHostRejectsAProviderThatIsNotRegistered(t *testing.T) {
 func TestBuildHostRejectsTheOldShapeWhereRepositoriesLiveInPullRequests(t *testing.T) {
 	assertRejectedNamingTheFileOnce(t, "[pull_requests]\nrepositories = [\"a/b\"]\n", "repositories", "[github]")
 	assertRejectedNamingTheFileOnce(t, "[pull_requests]\nreview_team = \"x\"\n", "review_team", "[github]")
+}
+
+func isolatePrsSetup(t *testing.T) (oldDirectory, newDirectory string) {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
+	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
+	t.Setenv("OPR_CONFIG", "")
+	t.Setenv("PRS_CONFIG", "")
+	oldDirectory = filepath.Join(home, "config", "prs")
+	if err := os.MkdirAll(oldDirectory, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return oldDirectory, filepath.Join(home, "config", "opr")
+}
+
+func TestMoveFromPrsUnlessReadOnlyLeavesTheSetupWhereItIsForOnce(t *testing.T) {
+	oldDirectory, newDirectory := isolatePrsSetup(t)
+
+	err := moveFromPrsUnlessReadOnly(filepath.Join(newDirectory, "config.toml"), true, &bytes.Buffer{})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(oldDirectory); err != nil {
+		t.Errorf("the old directory was touched: %v", err)
+	}
+	if _, err := os.Stat(newDirectory); err == nil {
+		t.Errorf("%s was created", newDirectory)
+	}
+}
+
+func TestMoveFromPrsUnlessReadOnlyNamesBothPathsAndLeavesTheConfigurationAloneWhenAMoveFails(t *testing.T) {
+	oldDirectory, newDirectory := isolatePrsSetup(t)
+	text := "plugins = [\"watcher\"]\n"
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	parent := filepath.Dir(oldDirectory)
+	if err := os.Chmod(parent, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(parent, 0o755) })
+
+	err := moveFromPrsUnlessReadOnly(path, false, &bytes.Buffer{})
+
+	if err == nil || !strings.Contains(err.Error(), oldDirectory) || !strings.Contains(err.Error(), newDirectory) {
+		t.Fatalf("error = %v, want it to name %s and %s", err, oldDirectory, newDirectory)
+	}
+	if got, _ := os.ReadFile(path); string(got) != text {
+		t.Errorf("configuration = %q, want it unchanged", got)
+	}
 }
