@@ -11,6 +11,8 @@ const (
 	postCommentOption  = "post to pull request"
 	addToReviewOption  = "add to review"
 	commentKeptMessage = "Comment kept; c to write it again."
+
+	noSessionForBranchComment = "No agent session is working on this plan, and the branch has no pull request to comment on."
 )
 
 type commentOutbox struct {
@@ -58,11 +60,18 @@ func (outbox *commentOutbox) pullRequestAt(commit string) PullRequest {
 
 func (outbox *commentOutbox) askWhere(target CommentTarget, body string, commit string, addToReview func(CommentTarget, string, string) string) tea.Cmd {
 	offered := outbox.selection.Offers(CommentKind)
-	if addToReview == nil && len(offered) == 0 {
+	onBranch := outbox.pullRequest.isBranchOnly()
+	switch {
+	case onBranch && len(offered) == 0:
+		return outbox.say(noSessionForBranchComment)
+	case !onBranch && addToReview == nil && len(offered) == 0:
 		return outbox.postComment(target, commit, body)
 	}
 	outbox.keptComments[target] = keptComment{body: body, commit: commit}
-	options := []plugin.ChoiceOption{{Key: "p", Label: postCommentOption}}
+	var options []plugin.ChoiceOption
+	if !onBranch {
+		options = append(options, plugin.ChoiceOption{Key: "p", Label: postCommentOption})
+	}
 	if addToReview != nil {
 		options = append(options, plugin.ChoiceOption{Key: "r", Label: addToReviewOption})
 	}
@@ -90,7 +99,7 @@ func (outbox *commentOutbox) askWhere(target CommentTarget, body string, commit 
 
 func (outbox *commentOutbox) finishOffer(message plugin.CommandFinished) tea.Cmd {
 	comment, isComment := message.Offered.(Comment)
-	if !isComment || comment.PullRequest.URL != outbox.pullRequest.URL {
+	if !isComment || comment.PullRequest.partIdentity() != outbox.pullRequest.partIdentity() {
 		return nil
 	}
 	option, handedOff := outbox.handedOff[comment.Target]

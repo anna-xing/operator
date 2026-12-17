@@ -13,7 +13,10 @@ import (
 
 const pullRequestsColumn = "Pull requests"
 
-type documentPullRequests []pullrequests.PullRequest
+type documentChanges struct {
+	PullRequests []pullrequests.PullRequest
+	Branches     []Link
+}
 
 type pullRequestLookup struct {
 	provider Provider
@@ -66,9 +69,10 @@ func isOpen(pullRequest pullrequests.PullRequest) bool { return !pullRequest.Mer
 func (settings settings) documentPullRequestsColumn() plugin.Column {
 	return plugin.Column{
 		Header:  pullRequestsColumn,
-		Restore: plugin.RestoreValues[documentPullRequests],
+		Restore: plugin.RestoreValues[documentChanges],
 		Cell: func(row plugin.Row, data any) []ui.Segment {
-			if pullRequests, loaded := data.(documentPullRequests); loaded {
+			if changes, loaded := data.(documentChanges); loaded {
+				pullRequests := changes.PullRequests
 				shown := make([]shownPullRequest, len(pullRequests))
 				for index, pullRequest := range pullRequests {
 					shown[len(pullRequests)-1-index] = shownPullRequest{number: pullRequest.Number, merged: pullRequest.Merged}
@@ -115,16 +119,21 @@ func (settings settings) fetchDocumentPullRequests(directory string, rows []Row)
 		if err != nil {
 			return nil, err
 		}
+		history, readable := readBranchHistory(directory, links)
 		values := make(map[string]any, len(rows))
 		for _, row := range rows {
-			values[row.Key()] = documentPullRequestsOf(row.Doc, found)
+			pullRequests := documentPullRequestsOf(row.Doc, found)
+			values[row.Key()] = documentChanges{
+				PullRequests: pullRequests,
+				Branches:     linkedBranchesWithoutPullRequest(row.Doc, pullRequests, history, readable),
+			}
 		}
 		return values, nil
 	}
 }
 
-func documentPullRequestsOf(doc Doc, found map[Link][]pullrequests.PullRequest) documentPullRequests {
-	pullRequests := documentPullRequests{}
+func documentPullRequestsOf(doc Doc, found map[Link][]pullrequests.PullRequest) []pullrequests.PullRequest {
+	pullRequests := []pullrequests.PullRequest{}
 	for _, link := range doc.Links {
 		for _, pullRequest := range found[link] {
 			if !slices.ContainsFunc(pullRequests, func(listed pullrequests.PullRequest) bool { return listed.Number == pullRequest.Number }) {

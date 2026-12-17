@@ -17,6 +17,14 @@ const ChangeSetKind = "change set"
 type ChangeSet struct {
 	Title        string
 	PullRequests []PullRequest
+	Branches     []BranchChanges
+}
+
+type BranchChanges struct {
+	Repository Repository
+	Branch     string
+	Commit     string
+	Diff       func() (string, error)
 }
 
 const fileIndent = "  "
@@ -43,26 +51,34 @@ type measuredList struct {
 }
 
 type changeSetScreen struct {
-	measured   measuredList
-	widest     int
-	board      *pullRequestBoard
-	title      string
-	selection  plugin.Selection
-	parts      []*diffScreen
-	current    int
-	moved      bool
-	width      int
-	height     int
-	listOffset int
+	measured    measuredList
+	widest      int
+	board       *pullRequestBoard
+	title       string
+	selection   plugin.Selection
+	parts       []*diffScreen
+	hasBranches bool
+	current     int
+	moved       bool
+	width       int
+	height      int
+	listOffset  int
 }
 
 func (board *pullRequestBoard) openChangeSet(selection plugin.Selection, value any) plugin.Screen {
 	changeSet, _ := value.(ChangeSet)
 	screen := &changeSetScreen{board: board, title: changeSet.Title, selection: selection, width: 120, height: 30}
+	sharedList := &fileListSurface{width: screen.fileListWidth, lines: screen.fileListLines}
 	for _, pr := range changeSet.PullRequests {
 		part := board.newDiffScreenFor(pr, nil, selection)
-		part.sharedList = &fileListSurface{width: screen.fileListWidth, lines: screen.fileListLines}
+		part.sharedList = sharedList
 		screen.parts = append(screen.parts, part)
+	}
+	for _, branch := range changeSet.Branches {
+		part := board.newBranchScreen(branch, selection)
+		part.sharedList = sharedList
+		screen.parts = append(screen.parts, part)
+		screen.hasBranches = true
 	}
 	return screen
 }
@@ -118,6 +134,9 @@ func (screen *changeSetScreen) handleKey(message tea.KeyMsg) (plugin.Screen, tea
 	case key == "k":
 		screen.moveFile(-1)
 	case key == "o":
+		if screen.currentPart().branch != nil {
+			return screen, nil
+		}
 		return screen, screen.selection.Run(openInBrowser(screen.currentPart().pullRequest))
 	case slices.Contains(keysForTheCurrentDiff, key):
 		return screen.forwardToCurrentPart(message)
@@ -209,8 +228,24 @@ func (screen *changeSetScreen) pressList(index int) {
 	}
 }
 
-func headingText(pr PullRequest) string {
-	return fmt.Sprintf("#%d %s", pr.Number, pr.Title)
+const branchWithoutPullRequest = "no pull request"
+
+func (screen *diffScreen) headingText() string {
+	if screen.branch != nil {
+		return screen.branch.Branch + "  " + branchWithoutPullRequest
+	}
+	return fmt.Sprintf("#%d %s", screen.pullRequest.Number, screen.pullRequest.Title)
+}
+
+func (screen *diffScreen) renderedHeading() string {
+	if screen.branch != nil {
+		return ui.BoldStyle.Render(screen.branch.Branch) + "  " + ui.DimStyle.Render(branchWithoutPullRequest)
+	}
+	style := ui.BoldStyle
+	if screen.pullRequest.Merged {
+		style = ui.DimStyle
+	}
+	return style.Render(screen.headingText())
 }
 
 func (screen *changeSetScreen) fileListWidth() int {
@@ -228,7 +263,7 @@ func (screen *changeSetScreen) widestListEntry() int {
 	}
 	widest := 0
 	for _, part := range screen.parts {
-		widest = max(widest, lipgloss.Width(headingText(part.pullRequest)))
+		widest = max(widest, lipgloss.Width(part.headingText()))
 		for _, file := range part.files {
 			widest = max(widest, lipgloss.Width(fileIndent+ui.PlainText(file.listSegments(screen.width-len(fileIndent)))))
 		}
@@ -260,11 +295,7 @@ func (screen *changeSetScreen) listLine(entry listEntry, selected bool, width in
 	part := screen.parts[entry.part]
 	switch entry.kind {
 	case headingEntry:
-		style := ui.BoldStyle
-		if part.pullRequest.Merged {
-			style = ui.DimStyle
-		}
-		return ui.Fit(style.Render(headingText(part.pullRequest)), width)
+		return ui.Fit(part.renderedHeading(), width)
 	case placeholderEntry:
 		return ui.Fit(ui.DimStyle.Render(fileIndent+screen.placeholder(part)), width)
 	}
@@ -295,7 +326,7 @@ func (screen *changeSetScreen) View(width, height int) string {
 	}
 	part := screen.currentPart()
 	part.keepPositionVisible()
-	header := ui.BoldStyle.Render(screen.title) + "  " + part.pullRequest.Label() + "  " + part.pullRequest.Title
+	header := ui.BoldStyle.Render(screen.title) + "  " + part.partLabel()
 	if part.refreshing {
 		header += ui.DimStyle.Render("  Refreshing…")
 	}
@@ -308,12 +339,20 @@ func (screen *changeSetScreen) Status() string {
 		return ""
 	}
 	position := slices.Index(files, screen.cursorEntry())
-	return fmt.Sprintf("file %d of %d · pull request %d of %d", position+1, len(files), screen.current+1, len(screen.parts))
+	noun := "pull request"
+	if screen.hasBranches {
+		noun = "part"
+	}
+	return fmt.Sprintf("file %d of %d · %s %d of %d", position+1, len(files), noun, screen.current+1, len(screen.parts))
 }
 
 func (screen *changeSetScreen) Help() []string {
 	if len(screen.parts) == 0 {
 		return []string{"↑/↓", "line", "j/k", "file", "pgup/pgdn", "page"}
 	}
-	return append(screen.currentPart().navigationHelp(), "o", "open")
+	help := screen.currentPart().navigationHelp()
+	if screen.currentPart().branch != nil {
+		return help
+	}
+	return append(help, "o", "open")
 }

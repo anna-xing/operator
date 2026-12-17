@@ -142,6 +142,10 @@ func installFakeApl(t *testing.T, missing bool) *fakeApl {
 			return nil, fmt.Errorf("start apl: %w", exec.ErrNotFound)
 		}
 		switch {
+		case arguments[0] == "git" && filepath.Base(directory) != ".apl":
+			apl.mutex.Unlock()
+			defer apl.mutex.Lock()
+			return original(directory, arguments...)
 		case arguments[0] == "git":
 			return []byte(apl.gitLog), apl.gitError
 		case len(arguments) > 1 && arguments[1] == "types":

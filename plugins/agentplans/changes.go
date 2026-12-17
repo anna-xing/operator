@@ -16,25 +16,36 @@ func changesAction(openerFor func(kind string) (plugin.Opener, bool)) plugin.Act
 		Label: "changes",
 		Applies: func(selection plugin.Selection) bool {
 			_, canShow := openerFor(pullrequests.ChangeSetKind)
-			return canShow && len(pullRequestsOf(selection)) > 0
+			changes := changesOf(selection)
+			return canShow && len(changes.PullRequests)+len(changes.Branches) > 0
 		},
 		Run: func(selection plugin.Selection) plugin.Effect {
 			open, canShow := openerFor(pullrequests.ChangeSetKind)
 			if !canShow {
 				return plugin.Effect{Notice: "Nothing can show the changes of a plan"}
 			}
-			pullRequests := slices.Clone(pullRequestsOf(selection))
+			changes := changesOf(selection)
+			pullRequests := slices.Clone(changes.PullRequests)
 			slices.SortFunc(pullRequests, func(left, right pullrequests.PullRequest) int { return cmp.Compare(left.Number, right.Number) })
-			changeSet := pullrequests.ChangeSet{Title: selection.Row.(Row).Doc.Title, PullRequests: pullRequests}
+			row := selection.Row.(Row)
+			changeSet := pullrequests.ChangeSet{Title: row.Doc.Title, PullRequests: pullRequests}
+			for _, link := range changes.Branches {
+				changeSet.Branches = append(changeSet.Branches, pullrequests.BranchChanges{
+					Repository: pullrequests.Repository{Name: row.Repository},
+					Branch:     link.Branch,
+					Commit:     link.Commit,
+					Diff:       func() (string, error) { return readBranchDiff(row.Checkout, link.Branch, link.Commit) },
+				})
+			}
 			return selection.Open(open(selection, changeSet))
 		},
 	}
 }
 
-func pullRequestsOf(selection plugin.Selection) documentPullRequests {
+func changesOf(selection plugin.Selection) documentChanges {
 	if selection.Data == nil {
-		return nil
+		return documentChanges{}
 	}
-	pullRequests, _ := selection.Data(pullRequestsColumn).(documentPullRequests)
-	return pullRequests
+	changes, _ := selection.Data(pullRequestsColumn).(documentChanges)
+	return changes
 }

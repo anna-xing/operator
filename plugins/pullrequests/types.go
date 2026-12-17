@@ -102,6 +102,17 @@ type TimelineItem struct {
 	Time        time.Time
 }
 
+func (pr PullRequest) isBranchOnly() bool {
+	return pr.URL == "" && pr.HeadBranch != ""
+}
+
+func (pr PullRequest) partIdentity() string {
+	if pr.isBranchOnly() {
+		return pr.Repository.FullName() + " branch " + pr.HeadBranch
+	}
+	return pr.URL
+}
+
 func (pr PullRequest) Label() string {
 	return fmt.Sprintf("%s #%d", pr.Repository.Name, pr.Number)
 }
@@ -132,7 +143,11 @@ type Comment struct {
 }
 
 func (comment Comment) Message() string {
-	return strings.TrimRight(comment.PullRequest.MessagePrefill(), "\n") + "\n" + commentLines(comment.Target) + "\n\n" + comment.Body
+	prefill := comment.PullRequest.MessagePrefill()
+	if comment.PullRequest.isBranchOnly() {
+		prefill = fmt.Sprintf("About branch %s of %s, which has no pull request\nCommit: %s\n", comment.PullRequest.HeadBranch, comment.PullRequest.Repository.Name, comment.PullRequest.HeadCommit)
+	}
+	return strings.TrimRight(prefill, "\n") + "\n" + commentLines(comment.Target) + "\n\n" + comment.Body
 }
 
 func commentLines(target CommentTarget) string {
