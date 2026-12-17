@@ -331,11 +331,11 @@ func TestEffectScreenAfterConfirmationOpensOnlyOnceAnswered(t *testing.T) {
 	model := modelForBoard(t, boardWithEffect(func(fakeRow) Effect { return Effect{Confirm: "Open it?", Screen: screen} }))
 
 	plugintest.Press(t, model, "x")
-	before := len(model.screens)
+	before := len(openScreens(model))
 	plugintest.Press(t, model, "y")
 
-	if before != 0 || len(model.screens) != 1 {
-		t.Fatalf("screens open: %d before answering, %d after", before, len(model.screens))
+	if before != 0 || len(openScreens(model)) != 1 {
+		t.Fatalf("screens open: %d before answering, %d after", before, len(openScreens(model)))
 	}
 }
 

@@ -141,10 +141,10 @@ func (screen *formScreen) handleKey(message tea.KeyMsg) (plugin.Screen, tea.Cmd)
 		return nil, nil
 	case "enter":
 		return screen.submit()
-	case "up", "shift+tab":
+	case "up":
 		screen.moveFocus(-1)
 		return screen, nil
-	case "down", "tab":
+	case "down":
 		screen.moveFocus(1)
 		return screen, nil
 	}
@@ -240,6 +240,11 @@ func (field *formField) valueText(focused bool) string {
 		return "[ ]"
 	}
 	return field.input.View()
+}
+
+func (screen *formScreen) Typing() bool {
+	kind := screen.fields[screen.focused].kind
+	return kind != InputKindChoice && kind != InputKindBoolean
 }
 
 func (screen *formScreen) Status() string {

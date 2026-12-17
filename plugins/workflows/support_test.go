@@ -399,3 +399,19 @@ func stubOpen(t *testing.T) *[][]string {
 func describe(model *plugin.Model) string {
 	return fmt.Sprintf("\n%s", screen(model))
 }
+
+type otherTabPlugin struct{}
+
+func (otherTabPlugin) Name() string { return "othertab" }
+
+func (otherTabPlugin) Flags(*flag.FlagSet) {}
+
+func (otherTabPlugin) Setup(host *plugin.Host) error {
+	host.AddBoard(plugin.Board{
+		Name:    "other",
+		Title:   "Other",
+		RowNoun: "others",
+		Load:    func() ([]plugin.Row, error) { return nil, nil },
+	})
+	return nil
+}

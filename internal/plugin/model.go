@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -82,18 +83,22 @@ type question struct {
 	offered any
 }
 
+type openScreen struct {
+	screen Screen
+	board  int
+}
+
 type tab struct {
 	title   string
 	boards  []int
 	focused int
+	screens []openScreen
 }
 
 type Model struct {
 	boards          []*boardState
 	tabs            []tab
 	active          int
-	screens         []Screen
-	screenBoards    []int
 	refreshInterval time.Duration
 	startTimer      func(board, generation int, delay time.Duration) tea.Cmd
 	feeds           []*feedState
@@ -194,7 +199,38 @@ func (m *Model) moveFocus(step int) {
 }
 
 func (m *Model) switchTab(step int) tea.Cmd {
-	next := (m.currentTab() + step + len(m.tabs)) % len(m.tabs)
+	return m.goToTab((m.currentTab() + step + len(m.tabs)) % len(m.tabs))
+}
+
+func (m *Model) visibleScreen() Screen {
+	if open := m.tabs[m.currentTab()].screens; len(open) > 0 {
+		return open[len(open)-1].screen
+	}
+	return m.current().screen
+}
+
+func (m *Model) handleTabKey(message tea.KeyMsg) (tea.Cmd, bool) {
+	if len(m.tabs) < 2 || m.mode != boardMode || message.Paste {
+		return nil, false
+	}
+	switch key := message.String(); key {
+	case "tab":
+		return m.switchTab(1), true
+	case "shift+tab":
+		return m.switchTab(-1), true
+	default:
+		number, err := strconv.Atoi(key)
+		if err != nil || len(key) != 1 || number < 1 || number > min(len(m.tabs), maxNumberedTabs) || screenTyping(m.visibleScreen()) {
+			return nil, false
+		}
+		return m.goToTab(number - 1), true
+	}
+}
+
+func (m *Model) goToTab(next int) tea.Cmd {
+	if next == m.currentTab() {
+		return nil
+	}
 	m.active = m.tabs[next].focused
 	commands := []tea.Cmd{m.startScreens(next)}
 	for _, index := range m.tabs[next].boards {
@@ -505,10 +541,11 @@ func (m *Model) update(message tea.Msg) tea.Cmd {
 	case refreshBoardMessage:
 		return m.requestLoad(message.board)
 	case tea.MouseMsg:
-		if len(m.screens) > 0 {
-			if m.asking() {
+		if len(m.tabs[m.currentTab()].screens) > 0 {
+			if m.asking() || message.Y < len(m.tabBarLines()) {
 				return nil
 			}
+			message.Y -= len(m.tabBarLines())
 			return m.updateTopScreen(message)
 		}
 		return m.handleMouse(message)
@@ -517,7 +554,10 @@ func (m *Model) update(message tea.Msg) tea.Cmd {
 			return tea.Quit
 		}
 		m.dismissNotice()
-		if len(m.screens) > 0 {
+		if command, taken := m.handleTabKey(message); taken {
+			return command
+		}
+		if len(m.tabs[m.currentTab()].screens) > 0 {
 			if m.asking() {
 				return m.handleAnswerKey(message.String())
 			}
@@ -538,8 +578,8 @@ func (m *Model) dismissNotice() {
 		return
 	}
 	index := m.active
-	if top := len(m.screens) - 1; top >= 0 {
-		index = m.screenBoards[top]
+	if open := m.tabs[m.currentTab()].screens; len(open) > 0 {
+		index = open[len(open)-1].board
 	}
 	m.boards[index].clearNotice()
 }
@@ -584,13 +624,13 @@ func (m *Model) applyLoaded(message loadedMessage) []tea.Cmd {
 }
 
 func (m *Model) updateTopScreen(message tea.Msg) tea.Cmd {
-	top := len(m.screens) - 1
-	next, command := m.screens[top].Update(message)
+	shown := m.tabs[m.currentTab()]
+	top := len(shown.screens) - 1
+	next, command := shown.screens[top].screen.Update(message)
 	if next == nil {
-		m.screens = m.screens[:top]
-		m.screenBoards = m.screenBoards[:top]
+		m.tabs[m.currentTab()].screens = shown.screens[:top]
 	} else {
-		m.screens[top] = next
+		shown.screens[top].screen = next
 	}
 	return command
 }
@@ -599,12 +639,6 @@ func (m *Model) handleScreenPaneKey(message tea.KeyMsg) tea.Cmd {
 	key := message.String()
 	if m.asking() {
 		return m.handleAnswerKey(key)
-	}
-	switch key {
-	case "tab":
-		return m.switchTab(1)
-	case "shift+tab":
-		return m.switchTab(-1)
 	}
 	if !screenTyping(m.current().screen) {
 		switch key {
@@ -650,14 +684,15 @@ func (m *Model) updateEveryScreen(message tea.Msg) tea.Cmd {
 			board.screen = next
 		}
 	}
-	for index := len(m.screens) - 1; index >= 0; index-- {
-		next, command := m.screens[index].Update(message)
-		commands = append(commands, command)
-		if next == nil {
-			m.screens = slices.Delete(m.screens, index, index+1)
-			m.screenBoards = slices.Delete(m.screenBoards, index, index+1)
-		} else {
-			m.screens[index] = next
+	for position := range m.tabs {
+		for index := len(m.tabs[position].screens) - 1; index >= 0; index-- {
+			next, command := m.tabs[position].screens[index].screen.Update(message)
+			commands = append(commands, command)
+			if next == nil {
+				m.tabs[position].screens = slices.Delete(m.tabs[position].screens, index, index+1)
+			} else {
+				m.tabs[position].screens[index].screen = next
+			}
 		}
 	}
 	return tea.Batch(commands...)
@@ -699,10 +734,6 @@ func (m *Model) handleKey(key string) tea.Cmd {
 		m.moveFocus(-1)
 	case "right", "l":
 		m.moveFocus(1)
-	case "tab":
-		return m.switchTab(1)
-	case "shift+tab":
-		return m.switchTab(-1)
 	default:
 		return m.runAction(key)
 	}
@@ -842,8 +873,8 @@ func (m *Model) execute(asked question) tea.Cmd {
 			commandFinishedMessage{refresh: effect.Refresh, refreshRow: effect.RefreshRow, after: effect.After, offered: offered}))
 	}
 	if effect.Screen != nil {
-		m.screens = append(m.screens, effect.Screen)
-		m.screenBoards = append(m.screenBoards, index)
+		owner := &m.tabs[m.boards[index].tab]
+		owner.screens = append(owner.screens, openScreen{screen: effect.Screen, board: index})
 		commands = append(commands, effect.Screen.Init())
 	}
 	return tea.Batch(commands...)

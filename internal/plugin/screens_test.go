@@ -77,7 +77,7 @@ func TestScreenClosesWhenItsUpdateReturnsNil(t *testing.T) {
 
 	plugintest.Press(t, model, "esc")
 
-	if len(model.screens) != 0 || !strings.Contains(screenText(model), "Name") {
+	if len(openScreens(model)) != 0 || !strings.Contains(screenText(model), "Name") {
 		t.Fatalf("the board should be back:\n%s", screenText(model))
 	}
 }
@@ -91,8 +91,8 @@ func TestScreenReplacedByItsUpdateStaysOnTheStackInPlace(t *testing.T) {
 
 	plugintest.Press(t, model, "n")
 
-	if lines(model)[0] != "screen "+replacement.title || len(model.screens) != 1 {
-		t.Fatalf("view = %q with %d screens", screenText(model), len(model.screens))
+	if lines(model)[0] != "screen "+replacement.title || len(openScreens(model)) != 1 {
+		t.Fatalf("view = %q with %d screens", screenText(model), len(openScreens(model)))
 	}
 }
 
@@ -169,8 +169,8 @@ func TestOpenedScreenRunsItsInit(t *testing.T) {
 
 	plugintest.Send(t, model, effectMessage{board: 0, effect: Effect{Screen: top}})
 
-	if !started || len(model.screens) != 1 {
-		t.Fatalf("init ran = %v, screens = %d", started, len(model.screens))
+	if !started || len(openScreens(model)) != 1 {
+		t.Fatalf("init ran = %v, screens = %d", started, len(openScreens(model)))
 	}
 }
 
@@ -207,8 +207,8 @@ func TestScreenBelowTheTopOneClosesItselfWhenItsOwnMessageArrives(t *testing.T) 
 
 	plugintest.Send(t, model, bottomClosesMessage{})
 
-	if len(model.screens) != 1 || model.screens[0] != Screen(top) {
-		t.Fatalf("screens = %v, expected only the top screen to remain", model.screens)
+	if len(openScreens(model)) != 1 || openScreens(model)[0] != Screen(top) {
+		t.Fatalf("screens = %v, expected only the top screen to remain", openScreens(model))
 	}
 }
 
@@ -431,7 +431,7 @@ func TestRunActionWithAKeyTheBoardHasNoActionForDoesNothing(t *testing.T) {
 
 	plugintest.Press(t, model, "g")
 
-	if model.mode != boardMode || lines(model)[0] != "screen "+screen.title || len(model.screens) != 1 {
+	if model.mode != boardMode || lines(model)[0] != "screen "+screen.title || len(openScreens(model)) != 1 {
 		t.Fatalf("view = %q, mode = %v", screenText(model), model.mode)
 	}
 }
@@ -444,7 +444,7 @@ func TestQuestionFromRunActionShowsBeneathTheScreenAndYCarriesItOut(t *testing.T
 	})
 
 	plugintest.Press(t, model, "g", "n")
-	ranWhenDeclined, screensWhenDeclined := count.runs, len(model.screens)
+	ranWhenDeclined, screensWhenDeclined := count.runs, len(openScreens(model))
 	plugintest.Press(t, model, "g")
 	asked := lines(model)
 	ranBeforeAnswer := count.runs
@@ -456,8 +456,8 @@ func TestQuestionFromRunActionShowsBeneathTheScreenAndYCarriesItOut(t *testing.T
 	if asked[0] != "screen "+screen.title || !strings.Contains(asked[len(asked)-2], question) || ranBeforeAnswer != 0 {
 		t.Fatalf("view while asking = %q, command runs before the answer = %d", asked, ranBeforeAnswer)
 	}
-	if count.runs != 1 || len(model.screens) != 1 {
-		t.Fatalf("command runs = %d, screens = %d", count.runs, len(model.screens))
+	if count.runs != 1 || len(openScreens(model)) != 1 {
+		t.Fatalf("command runs = %d, screens = %d", count.runs, len(openScreens(model)))
 	}
 }
 
@@ -541,5 +541,118 @@ func TestLongScreenLineIsCutToTheWidthOfTheTerminal(t *testing.T) {
 
 	if first := lines(model)[0]; ansi.StringWidth(first) != 40 || !strings.HasSuffix(first, "…") {
 		t.Fatalf("first line = %q", first)
+	}
+}
+
+func modelWithScreenOnTheFirstOfTwoTabs(t *testing.T, screen Screen) *Model {
+	t.Helper()
+	var selection Selection
+	second := groceryBoard(newRowSource(groceries()...))
+	second.Name, second.Title, second.RowNoun = "pantry", "Pantry", "pantry items"
+	model := modelFor(t, boardPlugin("shop", boardOpeningScreen(&selection, screen)), boardPlugin("larder", second))
+	plugintest.Press(t, model, "x")
+	return model
+}
+
+func TestOpenScreenStaysOpenOnItsTabWhileAnotherTabIsShown(t *testing.T) {
+	screen := &fakeScreen{title: "details"}
+	model := modelWithScreenOnTheFirstOfTwoTabs(t, screen)
+
+	plugintest.Press(t, model, "tab")
+	whileAway := screenText(model)
+	plugintest.Press(t, model, "tab")
+
+	if strings.Contains(whileAway, screen.title) || !strings.Contains(whileAway, "pantry items") {
+		t.Fatalf("the other tab shows:\n%s", whileAway)
+	}
+	if !strings.Contains(screenText(model), "screen "+screen.title) || openScreens(model)[0] != Screen(screen) {
+		t.Fatalf("after returning:\n%s", screenText(model))
+	}
+}
+
+func TestTabBarShowsAboveAnOpenScreenAndTheViewKeepsTheTerminalHeight(t *testing.T) {
+	screen := &fakeScreen{title: "details"}
+	model := modelWithScreenOnTheFirstOfTwoTabs(t, screen)
+
+	plugintest.Resize(t, model, 90, 25)
+
+	shown := lines(model)
+	if !strings.Contains(shown[0], "Groceries") || !strings.Contains(shown[0], "Pantry") || shown[1] != "screen "+screen.title {
+		t.Fatalf("the view starts with %q", shown[:2])
+	}
+	if len(shown) != 25 || screen.height != 25-1-linesBelowPanes {
+		t.Fatalf("the view has %d lines and the screen was drawn %d lines tall", len(shown), screen.height)
+	}
+}
+
+func TestNumberKeysAndTabSwitchTabsExceptDigitsWhileTheScreenIsTyping(t *testing.T) {
+	cases := map[string]struct {
+		typing     bool
+		key        string
+		switchedTo string
+	}{
+		"digit goes to its tab":               {key: "2", switchedTo: "pantry items"},
+		"digit reaches a typing screen":       {typing: true, key: "2"},
+		"digit without a tab reaches screen":  {key: "3"},
+		"tab switches while the screen types": {typing: true, key: "tab", switchedTo: "pantry items"},
+	}
+
+	for name, test := range cases {
+		t.Run(name, func(t *testing.T) {
+			screen := &fakeScreen{title: "details", typing: test.typing}
+			model := modelWithScreenOnTheFirstOfTwoTabs(t, screen)
+
+			plugintest.Press(t, model, test.key)
+
+			switched := test.switchedTo != ""
+			if switched && !strings.Contains(statusLine(model), test.switchedTo) {
+				t.Fatalf("status line = %q, expected to be on %q", statusLine(model), test.switchedTo)
+			}
+			if reached := len(screen.receivedKeys()) == 1; reached == switched {
+				t.Fatalf("the screen received %v", screen.receivedKeys())
+			}
+		})
+	}
+}
+
+func TestPastedDigitDoesNotSwitchTabs(t *testing.T) {
+	model := modelWithScreenOnTheFirstOfTwoTabs(t, &fakeScreen{title: "details"})
+
+	plugintest.Send(t, model, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("2"), Paste: true})
+
+	if model.currentTab() != 0 {
+		t.Fatalf("the tab shown is %d", model.currentTab())
+	}
+}
+
+func TestEffectForABoardOnAHiddenTabOpensItsScreenOnThatTab(t *testing.T) {
+	screen := &fakeScreen{title: "details"}
+	model := modelWithScreenOnTheFirstOfTwoTabs(t, &fakeScreen{title: "first"})
+	plugintest.Press(t, model, "esc", "tab")
+
+	plugintest.Send(t, model, effectMessage{board: 0, effect: Effect{Screen: screen}})
+	whileAway := screenText(model)
+	plugintest.Press(t, model, "tab")
+
+	if strings.Contains(whileAway, screen.title) || openScreens(model)[0] != Screen(screen) {
+		t.Fatalf("the other tab shows:\n%s", whileAway)
+	}
+}
+
+func TestMouseReachesAnOpenScreenRelativeToItAndNotFromTheTabBar(t *testing.T) {
+	screen := &fakeScreen{title: "details"}
+	model := modelWithScreenOnTheFirstOfTwoTabs(t, screen)
+
+	click(t, model, 4, 0)
+	click(t, model, 4, 3)
+
+	var presses []tea.MouseMsg
+	for _, message := range screen.received {
+		if mouse, isMouse := message.(tea.MouseMsg); isMouse {
+			presses = append(presses, mouse)
+		}
+	}
+	if len(presses) != 1 || presses[0].Y != 2 || presses[0].X != 4 {
+		t.Fatalf("the screen received %+v", presses)
 	}
 }

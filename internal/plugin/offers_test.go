@@ -106,8 +106,8 @@ func TestRunOfferAsksTheQuestionOfAnEffectThatChooses(t *testing.T) {
 
 	plugintest.Press(t, model, "o", "3")
 
-	if counters[sizes[2]].runs != 1 || len(model.screens) != 1 {
-		t.Fatalf("runs = %d, screens = %d", counters[sizes[2]].runs, len(model.screens))
+	if counters[sizes[2]].runs != 1 || len(openScreens(model)) != 1 {
+		t.Fatalf("runs = %d, screens = %d", counters[sizes[2]].runs, len(openScreens(model)))
 	}
 }
 

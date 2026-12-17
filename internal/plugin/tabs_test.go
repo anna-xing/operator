@@ -21,14 +21,14 @@ func TestSingleBoardHasNoTabBar(t *testing.T) {
 	}
 }
 
-func TestTabBarIsTheFirstLineAndListsEveryBoardWhenThereAreTwo(t *testing.T) {
+func TestTabBarIsTheFirstLineAndListsEveryBoardWithItsNumberWhenThereAreTwo(t *testing.T) {
 	model := modelFor(t, twoBoards(newRowSource(groceries()...), newRowSource(groceries()...))...)
 
 	first := lines(model)[0]
 
-	for _, title := range []string{"Groceries", "Pantry"} {
-		if !strings.Contains(first, title) {
-			t.Fatalf("first line = %q, expected the tab %q", first, title)
+	for _, numbered := range []string{"1 Groceries", "2 Pantry"} {
+		if !strings.Contains(first, numbered) {
+			t.Fatalf("first line = %q, expected the tab %q", first, numbered)
 		}
 	}
 }

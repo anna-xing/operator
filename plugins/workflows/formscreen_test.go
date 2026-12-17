@@ -186,7 +186,7 @@ func TestTypingEditsOnlyTheFocusedTextField(t *testing.T) {
 	command := deployWorkflow(provider).Inputs[2]
 
 	model := openedForm(t, provider)
-	plugintest.Press(t, model, "down", "down", "down", "make deploy")
+	plugintest.Press(t, model, "down", "down", "down", "make deploy", "2")
 
 	if line := lineWith(model, command.Name); !strings.Contains(line, "make deploy") {
 		t.Fatalf("the command is drawn as %q", line)
@@ -204,18 +204,16 @@ func TestQTypesIntoATextFieldInsteadOfClosingTheForm(t *testing.T) {
 	assertShows(t, model, "enter run")
 }
 
-func TestTabAndShiftTabMoveBetweenFieldsLikeTheArrowKeys(t *testing.T) {
+func TestFormKeepsATypedValueWhileAnotherTabIsShown(t *testing.T) {
 	provider := newFakeProvider()
-	environment := deployWorkflow(provider).Inputs[0]
+	model := startedModel(t, provider, deploySection, otherTabPlugin{})
+	plugintest.Press(t, model, "x", "down", "down", "down", "make deploy", "2")
 
-	model := openedForm(t, provider)
 	plugintest.Press(t, model, "tab")
-
-	assertShows(t, model, environment.Description)
-
+	assertHides(t, model, "make deploy2", "enter run")
 	plugintest.Press(t, model, "shift+tab")
 
-	assertHides(t, model, environment.Description)
+	assertShows(t, model, "make deploy2", "enter run")
 }
 
 func TestSubmittingWithAnEmptyRequiredFieldMarksItAndDoesNotAsk(t *testing.T) {

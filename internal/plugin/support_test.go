@@ -196,6 +196,14 @@ func modelForBoard(t *testing.T, board Board) *Model {
 	return modelFor(t, boardPlugin("fake", board))
 }
 
+func openScreens(model *Model) []Screen {
+	var screens []Screen
+	for _, open := range model.tabs[model.currentTab()].screens {
+		screens = append(screens, open.screen)
+	}
+	return screens
+}
+
 func screenText(model *Model) string {
 	return ansi.Strip(model.View())
 }

@@ -106,24 +106,46 @@ func (m *Model) help() string {
 	if len(m.tabs[m.currentTab()].boards) > 1 {
 		keysAndLabels = append(keysAndLabels, "←/→", "section")
 	}
-	return ui.HelpLine(append(keysAndLabels, "r", "refresh", "q", "quit")...)
+	return ui.HelpLine(slices.Concat(keysAndLabels, []string{"r", "refresh"}, m.tabHelp(), []string{"q", "quit"})...)
 }
+
+const maxNumberedTabs = 9
 
 func (m *Model) tabBar() string {
 	tabs := make([]string, len(m.tabs))
 	for index, shown := range m.tabs {
+		number := ""
+		if index < maxNumberedTabs {
+			number = strconv.Itoa(index+1) + " "
+		}
 		if index == m.currentTab() {
-			tabs[index] = ui.SelectedStyle.Render(" " + shown.title + " ")
+			tabs[index] = ui.SelectedStyle.Render(" " + number + shown.title + " ")
+		} else if number != "" {
+			tabs[index] = " " + ui.KeyStyle.Render(strings.TrimSpace(number)) + ui.DimStyle.Render(" "+shown.title+" ")
 		} else {
 			tabs[index] = ui.DimStyle.Render(" " + shown.title + " ")
 		}
 	}
-	return strings.Join(tabs, " ") + "  " + ui.HelpLine("tab", "next")
+	return strings.Join(tabs, " ")
+}
+
+func (m *Model) tabBarLines() []string {
+	if len(m.tabs) < 2 {
+		return nil
+	}
+	return []string{ansi.Truncate(m.tabBar(), m.width, "…")}
+}
+
+func (m *Model) tabHelp() []string {
+	if len(m.tabs) < 2 {
+		return nil
+	}
+	return []string{"tab", "next tab"}
 }
 
 func (m *Model) View() string {
-	if len(m.screens) > 0 {
-		return m.viewTopScreen()
+	if open := m.tabs[m.currentTab()].screens; len(open) > 0 {
+		return m.viewOpenScreen(open[len(open)-1])
 	}
 	lines := m.aboveLines(m.currentTab())
 	lines = append(lines, m.renderPanes(m.panesOf(m.currentTab()))...)
@@ -153,7 +175,7 @@ func (m *Model) screenHelp(screen Screen) string {
 	if m.asking() {
 		return ""
 	}
-	return ui.HelpLine(slices.Concat(screen.Help(), []string{"esc", "back"})...)
+	return ui.HelpLine(slices.Concat(screen.Help(), m.tabHelp(), []string{"esc", "back"})...)
 }
 
 func (m *Model) paneScreenHelp(screen Screen) string {
@@ -161,10 +183,12 @@ func (m *Model) paneScreenHelp(screen Screen) string {
 		return ""
 	}
 	keys := screen.Help()
-	if !screenTyping(screen) {
-		if len(m.tabs[m.currentTab()].boards) > 1 {
-			keys = slices.Concat(keys, []string{"←/→", "section"})
-		}
+	typing := screenTyping(screen)
+	if !typing && len(m.tabs[m.currentTab()].boards) > 1 {
+		keys = slices.Concat(keys, []string{"←/→", "section"})
+	}
+	keys = slices.Concat(keys, m.tabHelp())
+	if !typing {
 		keys = slices.Concat(keys, []string{"q", "quit"})
 	}
 	return ui.HelpLine(keys...)
@@ -182,17 +206,17 @@ func fitLines(text string, width, height int) []string {
 	return lines
 }
 
-func (m *Model) viewTopScreen() string {
-	top := len(m.screens) - 1
-	screen := m.screens[top]
+func (m *Model) viewOpenScreen(open openScreen) string {
+	lines := m.tabBarLines()
+	available := m.height - len(lines)
 	if m.menuOpen() {
 		menu := m.menuView()
-		height := max(m.height-lipgloss.Height(menu), 1)
-		return strings.Join(append(fitLines(screen.View(m.width, height), m.width, height), menu), "\n")
+		height := max(available-lipgloss.Height(menu), 1)
+		return strings.Join(append(append(lines, fitLines(open.screen.View(m.width, height), m.width, height)...), menu), "\n")
 	}
-	height := max(m.height-linesBelowPanes, 1)
-	lines := append(fitLines(screen.View(m.width, height), m.width, height),
-		m.bottomLines(m.screenStatusLine(m.boards[m.screenBoards[top]], screen), m.screenHelp(screen))...)
+	height := max(available-linesBelowPanes, 1)
+	lines = append(lines, fitLines(open.screen.View(m.width, height), m.width, height)...)
+	lines = append(lines, m.bottomLines(m.screenStatusLine(m.boards[open.board], open.screen), m.screenHelp(open.screen))...)
 	return strings.Join(lines, "\n")
 }
 

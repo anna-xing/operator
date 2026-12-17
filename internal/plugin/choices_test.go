@@ -155,8 +155,8 @@ func TestChoiceFromRunActionShowsBeneathTheScreenAndKeysDoNotReachTheScreen(t *t
 	if len(screen.receivedKeys()) != 0 || plugintest.Quits(model, "q") {
 		t.Fatalf("the screen received %v", screen.receivedKeys())
 	}
-	if counters[sizes[2]].runs != 1 || len(model.screens) != 1 || model.mode != boardMode {
-		t.Fatalf("runs = %d, screens = %d", counters[sizes[2]].runs, len(model.screens))
+	if counters[sizes[2]].runs != 1 || len(openScreens(model)) != 1 || model.mode != boardMode {
+		t.Fatalf("runs = %d, screens = %d", counters[sizes[2]].runs, len(openScreens(model)))
 	}
 }
 
@@ -168,7 +168,7 @@ func TestChoiceFromRunActionCanBeCancelledAndLeavesTheScreenOpen(t *testing.T) {
 
 	plugintest.Press(t, model, "g", "esc")
 
-	if counters[sizes[0]].runs != 0 || len(model.screens) != 1 || lines(model)[0] != "screen "+screen.title {
+	if counters[sizes[0]].runs != 0 || len(openScreens(model)) != 1 || lines(model)[0] != "screen "+screen.title {
 		t.Fatalf("view = %q", screenText(model))
 	}
 }

@@ -105,7 +105,7 @@ func TestQReachesATypingScreenPaneAndDoesNotQuit(t *testing.T) {
 	}
 }
 
-func TestHelpUnderAScreenPaneDoesNotRepeatTheTabBarsKeysAndLeavesOutTheKeysATypingScreenTakes(t *testing.T) {
+func TestHelpUnderAScreenPaneOffersNextTabAndLeavesOutTheKeysATypingScreenTakes(t *testing.T) {
 	cases := map[string]struct {
 		screen      *fakeScreen
 		label       string
@@ -121,7 +121,7 @@ func TestHelpUnderAScreenPaneDoesNotRepeatTheTabBarsKeysAndLeavesOutTheKeysATypi
 
 			help := lineWith(model, test.label)
 
-			if strings.Contains(help, "next tab") || strings.Contains(help, "section") != test.sectionKeys || strings.Contains(help, "quit") != test.sectionKeys {
+			if !strings.Contains(help, "next tab") || strings.Contains(help, "section") != test.sectionKeys || strings.Contains(help, "quit") != test.sectionKeys {
 				t.Fatalf("help = %q", help)
 			}
 		})

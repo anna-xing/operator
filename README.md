@@ -206,7 +206,8 @@ Board keys:
 | `m` | Merge now (squash, after a confirmation, key `m`), or enable or disable auto-merge (squash, key `a`). A draft is marked ready for review first |
 | `a` | Review: approve (`a`), request changes (`r`), or comment (`c`), written in your editor. It submits the pending comments you have collected in the diff view, after a confirmation, and the help line shows how many are pending. On your own pull request only a comment review is offered |
 | `f` | Filter by repository and by people or bots: `j`/`k` move, `space` toggles, `1` to `9` toggle the first nine options, `b` switches people and bots |
-| `tab` / `shift+tab` | Switch tabs, when plugins add more than one |
+| `tab` / `shift+tab` | Switch tabs, when plugins add more than one; the tab bar also stays on screen above a diff, a document, or a form, and each tab remembers what it has open |
+| `1` to `9` | Go to that tab, as numbered in the tab bar; a screen that is taking typed text gets digits itself, and `tab` still switches |
 | `←` / `→` or `h` / `l` | Move between the boards that share a tab, such as the workflow sections |
 | `r` | Refresh (also on the configured interval, every 3 minutes by default) |
 | `q` | Quit |
@@ -439,7 +440,7 @@ reloads.
 
 | Key in the form | Action |
 | --- | --- |
-| `↑` / `↓`, `tab` / `shift+tab` | Move between fields |
+| `↑` / `↓` | Move between fields |
 | `←` / `→` (also `h` / `l` outside text fields) | Cycle the options of a choice |
 | `space` | Toggle a boolean |
 | `enter` | Submit; a required field that is empty, or a number field that is not a number, is marked and nothing is submitted |
@@ -588,7 +589,7 @@ follows the newest message until you scroll up. The chat keeps the last 200 turn
 `storefront #12`, and its title. When waking is paused, a row at the top
 says so. Until you press `enter`, the chat behaves like any other pane: `←`/`→` move between the
 chat and the to-dos, as on any tab with several boards, and `q` quits. While you type, every
-key goes to the input, including `q`, `←`, and `→`; press `esc` to stop typing, and the draft stays
+key goes to the input, including `q`, `←`, `→`, and the digits, except `tab`, which still switches tabs; press `esc` to stop typing, and the draft stays
 in the input.
 
 | Key | What it does |

@@ -49,10 +49,7 @@ func (shown pane) contains(x, y int) bool {
 }
 
 func (m *Model) aboveLines(tabIndex int) []string {
-	var lines []string
-	if len(m.tabs) > 1 {
-		lines = append(lines, ansi.Truncate(m.tabBar(), m.width, "…"))
-	}
+	lines := m.tabBarLines()
 	boards := m.tabs[tabIndex].boards
 	if len(boards) == 1 && m.boards[boards[0]].spec.Screen == nil {
 		lines = append(lines, strings.Split(facetSummary(m.boards[boards[0]].facets), "\n")...)
@@ -61,7 +58,7 @@ func (m *Model) aboveLines(tabIndex int) []string {
 		room := m.height - linesBelowPanes - len(lines) - m.minimumBoardLines(tabIndex)
 		lines = append(lines, strings.Split(filterMenu(m.current().facets, m.current().menuCursor, room), "\n")...)
 	}
-	if m.menuOpen() && len(m.screens) == 0 && tabIndex == m.currentTab() {
+	if m.menuOpen() && len(m.tabs[tabIndex].screens) == 0 && tabIndex == m.currentTab() {
 		lines = append(lines, strings.Split(m.menuView(), "\n")...)
 	}
 	return lines

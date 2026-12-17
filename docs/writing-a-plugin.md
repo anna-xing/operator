@@ -284,8 +284,8 @@ An action is a key and a `Run` function. `Run` does not do the work. It returns 
 line, `Command` runs on a background goroutine and a returned error shows as `Failed: ...`,
 `Confirm` asks a question first, `Choice` asks for one of a few keyed options and applies the
 effect that its `Pick` returns for the one chosen, `Refresh` reloads the board after the command
-succeeds, `After` starts a command once `Command` has succeeded, and `Screen` opens a full-screen
-view. Every board's cells can be copied to the
+succeeds, `After` starts a command once `Command` has succeeded, and `Screen` opens a view that
+replaces the tab's boards. Every board's cells can be copied to the
 clipboard by double-clicking them, so a plugin needs no action for that. The host refuses keys
 it uses itself (for example `f`, `r`, `q`, `tab`, and the focus keys `left`, `right`, `h`, and
 `l`) and two actions on one key, and says so when the program starts.
@@ -301,7 +301,7 @@ board in a tab that is not shown never reloads faster than the configured interv
 Side by side panes share their row's width equally, or in proportion to `Weight` when boards set
 it. A board can set `Screen` instead of `Load`, `Columns`, and `Facets`, and its pane is then
 drawn by that screen, such as a chat beside a list. While that pane has the focus the screen gets
-every key except `tab`, `shift+tab`, and `ctrl+c`, and an `Update` that returns nil hands the focus to
+every key except `tab`, `shift+tab`, `ctrl+c`, and, unless it is typing, the digits `1` to `9`, and an `Update` that returns nil hands the focus to
 the next pane.
 
 All external commands go through `shell.Run`, which is what tests replace.
@@ -433,7 +433,7 @@ the branch names off the rows. The returned fetch does the matching on a gorouti
 
 ## Screens
 
-An action can open a full-screen view by returning `Effect{Screen: screen}`. A `Screen` is an
+An action can open a view that fills its tab by returning `Effect{Screen: screen}`. A `Screen` is an
 interface of five methods:
 
 ```go
@@ -449,14 +449,18 @@ type Screen interface {
 It is a Bubble Tea model in miniature. `Init` returns the first command, such as a load.
 `Update` returns the screen to keep, and returns `nil` to close itself.
 
-The host draws the frame, so every screen has the same two bottom lines as a board. `View`
+The host draws the frame, so every screen has the same tab bar and two bottom lines as a board. `View`
 draws only a header and a body, in at most the height it is given, which is the terminal's
-height less those two lines. The host cuts each line to the width and pads the view to the
+height less the frame. The host cuts each line to the width and pads the view to the
 height. `Help` lists the screen's keys and labels in pairs, and the host adds `esc back`.
 `Status` says where the screen is, such as "file 2 of 5". It is shown dim on the status line
 until a notice, a question, or a choice needs that line, and an empty string shows nothing.
 
-While any screen is open it receives every key except `ctrl+c`. It also receives a
+The screen stays open on its tab while another tab is shown, and is there again when
+you return. While a screen is shown it receives every key except `ctrl+c`, `tab`, `shift+tab`, and, when
+there is more than one tab, the digits `1` to `9`, which go to the tab of that number. A screen that
+wants those digits, such as one with a text field, also implements `Typing() bool` and returns true
+while it does. It also receives a
 `plugin.CommandFinished` message whenever a command started by an effect finishes, so that it can
 show what the command changed, and every message the host does not recognise, because screens run
 their own background commands and their results come back as messages. The host does not route
