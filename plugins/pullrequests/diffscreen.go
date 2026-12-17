@@ -167,14 +167,15 @@ type diffScreen struct {
 	diffLoad         int
 	commentLoads     int
 
-	partOfChangeSet bool
-	fileList        *fileListSurface
+	sharedList *fileListSurface
 }
 
 type fileListSurface struct {
 	width func() int
 	lines func(width int) []string
 }
+
+func (screen *diffScreen) inChangeSet() bool { return screen.sharedList != nil }
 
 func (board *pullRequestBoard) newDiffScreen(selection plugin.Selection) *diffScreen {
 	return board.newDiffScreenFor(pullRequestOf(selection), selection.Data(linesHeader), selection)
@@ -282,13 +283,17 @@ func (screen *diffScreen) diffRows() int {
 }
 
 func (screen *diffScreen) fileListWidth() int {
-	if screen.fileList != nil {
-		return screen.fileList.width()
+	if screen.inChangeSet() {
+		return screen.sharedList.width()
 	}
 	widest := 0
 	for _, file := range screen.files {
 		widest = max(widest, lipgloss.Width(ui.PlainText(file.listSegments(screen.width))))
 	}
+	return screen.limitFileListWidth(widest)
+}
+
+func (screen *diffScreen) limitFileListWidth(widest int) int {
 	if screen.showsSplit() {
 		return min(widest, max(20, screen.width/4))
 	}
@@ -492,7 +497,7 @@ func (screen *diffScreen) reply(target CommentTarget, commit string) tea.Cmd {
 
 func (screen *diffScreen) askWhereCommentGoes(target CommentTarget, commit, body string) tea.Cmd {
 	var addToReview func(CommentTarget, string, string) string
-	if target.ReplyTo == 0 && !screen.partOfChangeSet {
+	if target.ReplyTo == 0 && !screen.inChangeSet() {
 		addToReview = screen.addToReview
 	}
 	return screen.askWhere(target, body, commit, addToReview)
@@ -601,7 +606,7 @@ func (screen *diffScreen) update(message tea.Msg) (plugin.Screen, tea.Cmd) {
 			return screen, nil
 		}
 		if message.err != nil {
-			if screen.loading && screen.partOfChangeSet {
+			if screen.loading && screen.inChangeSet() {
 				screen.loading, screen.loadError = false, message.err
 				return screen, nil
 			}
@@ -719,10 +724,10 @@ func (screen *diffScreen) handleKey(key string) (plugin.Screen, tea.Cmd) {
 }
 
 func (screen *diffScreen) body() []string {
-	if screen.fileList == nil && screen.loading {
+	if !screen.inChangeSet() && screen.loading {
 		return []string{ui.DimStyle.Render("Loading diff…")}
 	}
-	if screen.fileList == nil && len(screen.files) == 0 {
+	if !screen.inChangeSet() && len(screen.files) == 0 {
 		return []string{ui.DimStyle.Render("No changes.")}
 	}
 	listWidth := screen.fileListWidth()
@@ -741,8 +746,8 @@ func (screen *diffScreen) body() []string {
 }
 
 func (screen *diffScreen) fileListLines(listWidth int) []string {
-	if screen.fileList != nil {
-		return screen.fileList.lines(listWidth)
+	if screen.inChangeSet() {
+		return screen.sharedList.lines(listWidth)
 	}
 	lines := make([]string, screen.diffRows())
 	for row := range lines {
@@ -772,17 +777,19 @@ func (screen *diffScreen) Status() string {
 }
 
 func (screen *diffScreen) Help() []string {
+	keysAndLabels := append(screen.navigationHelp(), "p", "description", "o", "open", "v", screen.board.editor.Name)
+	keysAndLabels = append(keysAndLabels, screen.board.screenActionHelp(screen.selection)...)
+	return keysAndLabels
+}
+
+func (screen *diffScreen) navigationHelp() []string {
 	layout := "split"
-	if screen.showsSplit() {
-		layout = "unified"
-	}
 	keysAndLabels := []string{"↑/↓", "line", "j/k", "file", "pgup/pgdn", "page", "c", "comment"}
 	if screen.showsSplit() {
 		keysAndLabels = append(keysAndLabels, "←/→", "side")
+		layout = "unified"
 	}
-	keysAndLabels = append(keysAndLabels, "s", layout, "p", "description", "o", "open", "v", screen.board.editor.Name)
-	keysAndLabels = append(keysAndLabels, screen.board.screenActionHelp(screen.selection)...)
-	return keysAndLabels
+	return append(keysAndLabels, "s", layout)
 }
 
 func (screen *diffScreen) View(width, height int) string {

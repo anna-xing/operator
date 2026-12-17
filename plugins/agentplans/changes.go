@@ -10,9 +10,7 @@ import (
 
 const changesKey = "d"
 
-type openerLookup func(kind string) (func(selection plugin.Selection, value any) plugin.Screen, bool)
-
-func changesAction(openerFor openerLookup) plugin.Action {
+func changesAction(openerFor func(kind string) (plugin.Opener, bool)) plugin.Action {
 	return plugin.Action{
 		Key:   changesKey,
 		Label: "changes",

@@ -42,12 +42,6 @@ type pendingAction struct {
 	action Action
 }
 
-type pendingOpener struct {
-	plugin string
-	kind   string
-	open   func(selection Selection, value any) Screen
-}
-
 type Host struct {
 	path    string
 	file    *config.File
@@ -145,18 +139,6 @@ func (host *Host) resolveContributions() error {
 		return err
 	}
 	return host.validateTools()
-}
-
-func (host *Host) validateOpeners() error {
-	for index, added := range host.openers {
-		if added.open == nil {
-			return fmt.Errorf("plugin %q registers an opener for %q without a function", added.plugin, added.kind)
-		}
-		if first := slices.IndexFunc(host.openers, func(other pendingOpener) bool { return other.kind == added.kind }); first != index {
-			return fmt.Errorf("plugins %q and %q both register an opener for %q", host.openers[first].plugin, added.plugin, added.kind)
-		}
-	}
-	return nil
 }
 
 func (host *Host) validateFeeds() error {
@@ -287,18 +269,6 @@ func (host *Host) AddColumn(boardName string, column Column) {
 
 func (host *Host) AddAction(boardName string, action Action) {
 	host.actions = append(host.actions, pendingAction{plugin: host.current, board: boardName, action: action})
-}
-
-func (host *Host) AddOpener(kind string, open func(selection Selection, value any) Screen) {
-	host.openers = append(host.openers, pendingOpener{plugin: host.current, kind: kind, open: open})
-}
-
-func (host *Host) OpenerFor(kind string) (func(selection Selection, value any) Screen, bool) {
-	index := slices.IndexFunc(host.openers, func(added pendingOpener) bool { return added.kind == kind })
-	if index < 0 {
-		return nil, false
-	}
-	return host.openers[index].open, true
 }
 
 func (host *Host) Images() *images.Gallery { return host.gallery }

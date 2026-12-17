@@ -23,10 +23,18 @@ const fileIndent = "  "
 
 var keysForTheCurrentDiff = []string{"s", "left", "right", "c", "up", "down", "pgup", "b", "pgdown", " ", "home", "end"}
 
+type entryKind int
+
+const (
+	headingEntry entryKind = iota
+	fileEntry
+	placeholderEntry
+)
+
 type listEntry struct {
-	part    int
-	file    int
-	heading bool
+	kind entryKind
+	part int
+	file int
 }
 
 type measuredList struct {
@@ -53,8 +61,7 @@ func (board *pullRequestBoard) openChangeSet(selection plugin.Selection, value a
 	screen := &changeSetScreen{board: board, title: changeSet.Title, selection: selection, width: 120, height: 30}
 	for _, pr := range changeSet.PullRequests {
 		part := board.newDiffScreenFor(pr, nil, selection)
-		part.partOfChangeSet = true
-		part.fileList = &fileListSurface{width: screen.fileListWidth, lines: screen.fileListLines}
+		part.sharedList = &fileListSurface{width: screen.fileListWidth, lines: screen.fileListLines}
 		screen.parts = append(screen.parts, part)
 	}
 	return screen
@@ -134,7 +141,7 @@ func (screen *changeSetScreen) close() (plugin.Screen, tea.Cmd) {
 func (screen *changeSetScreen) files() []listEntry {
 	var files []listEntry
 	for _, entry := range screen.entries() {
-		if entry.file >= 0 {
+		if entry.kind == fileEntry {
 			files = append(files, entry)
 		}
 	}
@@ -144,21 +151,24 @@ func (screen *changeSetScreen) files() []listEntry {
 func (screen *changeSetScreen) entries() []listEntry {
 	var entries []listEntry
 	for index, part := range screen.parts {
-		entries = append(entries, listEntry{part: index, file: -1, heading: true})
+		entries = append(entries, listEntry{kind: headingEntry, part: index})
 		for file := range part.files {
-			entries = append(entries, listEntry{part: index, file: file})
+			entries = append(entries, listEntry{kind: fileEntry, part: index, file: file})
 		}
 		if len(part.files) == 0 {
-			entries = append(entries, listEntry{part: index, file: -1})
+			entries = append(entries, listEntry{kind: placeholderEntry, part: index})
 		}
 	}
 	return entries
 }
 
+func (screen *changeSetScreen) cursorEntry() listEntry {
+	return listEntry{kind: fileEntry, part: screen.current, file: screen.currentPart().fileCursor}
+}
+
 func (screen *changeSetScreen) moveFile(step int) {
 	files := screen.files()
-	here := listEntry{part: screen.current, file: screen.currentPart().fileCursor}
-	index := slices.Index(files, here)
+	index := slices.Index(files, screen.cursorEntry())
 	if index < 0 || len(files) == 0 {
 		return
 	}
@@ -192,9 +202,9 @@ func (screen *changeSetScreen) pressList(index int) {
 	}
 	entry := entries[index]
 	switch {
-	case entry.file >= 0:
+	case entry.kind == fileEntry:
 		screen.selectFile(entry.part, entry.file)
-	case entry.heading && len(screen.parts[entry.part].files) > 0:
+	case entry.kind == headingEntry && len(screen.parts[entry.part].files) > 0:
 		screen.selectFile(entry.part, 0)
 	}
 }
@@ -204,11 +214,7 @@ func headingText(pr PullRequest) string {
 }
 
 func (screen *changeSetScreen) fileListWidth() int {
-	widest := screen.widestListEntry()
-	if len(screen.parts) > 0 && !screen.currentPart().showsSplit() {
-		return min(widest, max(20, screen.width*2/5))
-	}
-	return min(widest, max(20, screen.width/4))
+	return screen.currentPart().limitFileListWidth(screen.widestListEntry())
 }
 
 func (screen *changeSetScreen) widestListEntry() int {
@@ -234,7 +240,7 @@ func (screen *changeSetScreen) widestListEntry() int {
 func (screen *changeSetScreen) fileListLines(width int) []string {
 	entries := screen.entries()
 	rows := screen.currentPart().diffRows()
-	selected := slices.Index(entries, listEntry{part: screen.current, file: screen.currentPart().fileCursor})
+	selected := slices.Index(entries, screen.cursorEntry())
 	if selected >= 0 {
 		screen.listOffset = min(screen.listOffset, selected)
 		screen.listOffset = max(screen.listOffset, selected-rows+1)
@@ -252,14 +258,14 @@ func (screen *changeSetScreen) fileListLines(width int) []string {
 
 func (screen *changeSetScreen) listLine(entry listEntry, selected bool, width int) string {
 	part := screen.parts[entry.part]
-	switch {
-	case entry.heading:
+	switch entry.kind {
+	case headingEntry:
 		style := ui.BoldStyle
 		if part.pullRequest.Merged {
 			style = ui.DimStyle
 		}
 		return ui.Fit(style.Render(headingText(part.pullRequest)), width)
-	case entry.file < 0:
+	case placeholderEntry:
 		return ui.Fit(ui.DimStyle.Render(fileIndent+screen.placeholder(part)), width)
 	}
 	segments := part.files[entry.file].listSegments(width - len(fileIndent))
@@ -301,21 +307,13 @@ func (screen *changeSetScreen) Status() string {
 	if len(files) == 0 {
 		return ""
 	}
-	position := slices.Index(files, listEntry{part: screen.current, file: screen.currentPart().fileCursor})
+	position := slices.Index(files, screen.cursorEntry())
 	return fmt.Sprintf("file %d of %d · pull request %d of %d", position+1, len(files), screen.current+1, len(screen.parts))
 }
 
 func (screen *changeSetScreen) Help() []string {
-	keysAndLabels := []string{"↑/↓", "line", "j/k", "file", "pgup/pgdn", "page"}
 	if len(screen.parts) == 0 {
-		return keysAndLabels
+		return []string{"↑/↓", "line", "j/k", "file", "pgup/pgdn", "page"}
 	}
-	part := screen.currentPart()
-	keysAndLabels = append(keysAndLabels, "c", "comment")
-	layout := "split"
-	if part.showsSplit() {
-		keysAndLabels = append(keysAndLabels, "←/→", "side")
-		layout = "unified"
-	}
-	return append(keysAndLabels, "s", layout, "o", "open")
+	return append(screen.currentPart().navigationHelp(), "o", "open")
 }
