@@ -890,7 +890,8 @@ func (m *Model) pushScreen(index int, effect Effect) {
 	tabIndex, belongsTo := m.boards[index].tab, index
 	if effect.screenBoard != nil {
 		belongsTo = *effect.screenBoard
-	} else if shown := m.shownScreens(); len(shown) > 0 && shown[len(shown)-1].board == index {
+	}
+	if shown := m.shownScreens(); len(shown) > 0 && shown[len(shown)-1].board == index {
 		tabIndex = m.currentTab()
 	}
 	owner := &m.tabs[tabIndex]

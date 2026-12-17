@@ -33,7 +33,10 @@ func newOpeningThroughPantry(t *testing.T) *openingThroughPantry {
 	}}}
 	pantry := groceryBoard(newRowSource(groceries()...))
 	pantry.Name, pantry.Title = "pantry", "Pantry"
-	pantry.Actions = []Action{{Key: "a", Run: func(Selection) Effect { return Effect{Notice: opening.actionNotice} }}}
+	pantry.Actions = []Action{
+		{Key: "a", Run: func(Selection) Effect { return Effect{Notice: opening.actionNotice} }},
+		{Key: "o", Run: func(selection Selection) Effect { return selection.Open(opening.nested) }},
+	}
 	opening.model = modelFor(t, boardPlugin("shop", shop), boardPlugin("larder", pantry))
 	opening.screen.onKey = func(key string) (Screen, tea.Cmd, bool) {
 		switch key {
@@ -41,6 +44,8 @@ func newOpeningThroughPantry(t *testing.T) *openingThroughPantry {
 			return opening.screen, opening.pantry.Run(Effect{Notice: opening.effectNotice}), true
 		case "a":
 			return opening.screen, opening.pantry.RunAction("a"), true
+		case "o":
+			return opening.screen, opening.pantry.RunAction("o"), true
 		case "p":
 			return opening.screen, opening.pantry.Run(Effect{Screen: opening.nested}), true
 		}
@@ -78,17 +83,21 @@ func TestScreenOpenedThroughAnotherBoardsSelectionRunsEffectsOnThatBoard(t *test
 }
 
 func TestScreenOpenedByAScreenOfAnotherBoardShowsOnTheVisibleTab(t *testing.T) {
-	opening := newOpeningThroughPantry(t)
-	model := opening.model
-	pantryIndex, _ := model.boardIndexOf("pantry")
+	for name, key := range map[string]string{"by an effect": "p", "by an action of its board": "o"} {
+		t.Run(name, func(t *testing.T) {
+			opening := newOpeningThroughPantry(t)
+			model := opening.model
+			pantryIndex, _ := model.boardIndexOf("pantry")
 
-	plugintest.Press(t, model, "p")
+			plugintest.Press(t, model, key)
 
-	if screens := openScreens(model); len(screens) != 2 || screens[1] != opening.nested {
-		t.Fatalf("the nested screen is not on the visible tab: %v", screens)
-	}
-	if len(model.tabs[model.boards[pantryIndex].tab].screens) != 0 {
-		t.Fatalf("the nested screen was added to the pantry's own tab")
+			if screens := openScreens(model); len(screens) != 2 || screens[1] != opening.nested {
+				t.Fatalf("the nested screen is not on the visible tab: %v", screens)
+			}
+			if len(model.tabs[model.boards[pantryIndex].tab].screens) != 0 {
+				t.Fatalf("the nested screen was added to the pantry's own tab")
+			}
+		})
 	}
 }
 
