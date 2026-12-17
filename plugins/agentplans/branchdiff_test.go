@@ -92,7 +92,7 @@ func TestReadBranchDiffUsesPrefixesThePersonsGitSettingsCannotChange(t *testing.
 	end := repository.branchWithCommit("feature", "feature.txt", "feature")
 	repository.run("config", "diff.noprefix", "true")
 
-	text, err := readBranchDiff(repository.directory, "feature", end)
+	text, _, err := readBranchDiff(repository.directory, "feature", end)
 
 	if err != nil || !strings.Contains(text, "diff --git a/feature.txt b/feature.txt") {
 		t.Fatalf("diff = %q, error = %v", text, err)

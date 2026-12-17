@@ -153,14 +153,14 @@ func (plan branchPlan) openedWithSession(t *testing.T, received *[]string) *plug
 
 func TestCommentOnABranchFileIsHandedToASessionAndNeverPosted(t *testing.T) {
 	plan := newBranchPlan(t, false, "feature/local")
-	plan.repository.branchWithCommit("feature/local", "local.py", "from the branch")
+	tip := plan.repository.branchWithCommit("feature/local", "local.py", "from the branch")
 	writesComment(t, "Rename this.")
 	var received []string
 	model := plan.openedWithSession(t, &received)
 
 	plugintest.Press(t, model, "c", "w")
 
-	if len(received) != 1 || !strings.Contains(received[0], "feature/local") || !strings.Contains(received[0], "local.py") || !strings.HasSuffix(received[0], "Rename this.") {
+	if len(received) != 1 || !strings.Contains(received[0], "feature/local") || !strings.Contains(received[0], "local.py") || !strings.Contains(received[0], "Commit: "+tip) || !strings.HasSuffix(received[0], "Rename this.") {
 		t.Fatalf("handed over = %q", received)
 	}
 	if posted := plan.provider.PostedComments(); len(posted) != 0 {

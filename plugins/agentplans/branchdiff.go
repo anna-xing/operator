@@ -47,14 +47,14 @@ func defaultBranchOf(directory string) (string, error) {
 	return "", errNoDefaultBranch
 }
 
-func readBranchDiff(directory, branch, commit string) (string, error) {
+func readBranchDiff(directory, branch, commit string) (text, endCommit string, err error) {
 	start, end, err := branchRange(directory, branch, commit)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	output, err := shell.RunIn(directory, "git", "-c", "diff.noprefix=false", "-c", "diff.mnemonicPrefix=false",
 		"diff", "--no-color", "--no-ext-diff", start, end, "--")
-	return string(output), err
+	return string(output), end, err
 }
 
 func branchRange(directory, branch, commit string) (start, end string, err error) {

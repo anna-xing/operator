@@ -113,12 +113,8 @@ func (board *pullRequestBoard) loadDiff(pr PullRequest, load int) tea.Cmd {
 
 func (board *pullRequestBoard) loadBranchDiff(pr PullRequest, branch BranchChanges, load int) tea.Cmd {
 	return func() tea.Msg {
-		var text string
-		var err error
-		if branch.Diff != nil {
-			text, err = branch.Diff()
-		}
-		return diffLoadedMessage{pullRequest: pr, load: load, diff: loadedDiff{files: parseDiff(text)}, err: err}
+		text, endCommit, err := branch.Diff()
+		return diffLoadedMessage{pullRequest: pr, load: load, diff: loadedDiff{files: parseDiff(text), headCommit: endCommit}, err: err}
 	}
 }
 
@@ -208,7 +204,7 @@ func (board *pullRequestBoard) newDiffScreenFor(pr PullRequest, lineCount any, s
 }
 
 func (board *pullRequestBoard) newBranchScreen(branch BranchChanges, selection plugin.Selection) *diffScreen {
-	pr := PullRequest{Repository: branch.Repository, Title: branch.Branch, HeadBranch: branch.Branch, HeadCommit: branch.Commit}
+	pr := PullRequest{Repository: branch.Repository, Title: branch.Branch, HeadBranch: branch.Branch}
 	return &diffScreen{
 		commentOutbox: newCommentOutbox(board, pr, selection), branch: &branch,
 		splitDiff: true, width: 120, height: 30, loading: true,

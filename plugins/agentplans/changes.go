@@ -33,8 +33,7 @@ func changesAction(openerFor func(kind string) (plugin.Opener, bool)) plugin.Act
 				changeSet.Branches = append(changeSet.Branches, pullrequests.BranchChanges{
 					Repository: pullrequests.Repository{Name: row.Repository},
 					Branch:     link.Branch,
-					Commit:     link.Commit,
-					Diff:       func() (string, error) { return readBranchDiff(row.Checkout, link.Branch, link.Commit) },
+					Diff:       func() (string, string, error) { return readBranchDiff(row.Checkout, link.Branch, link.Commit) },
 				})
 			}
 			return selection.Open(open(selection, changeSet))

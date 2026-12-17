@@ -23,8 +23,7 @@ type ChangeSet struct {
 type BranchChanges struct {
 	Repository Repository
 	Branch     string
-	Commit     string
-	Diff       func() (string, error)
+	Diff       func() (text, endCommit string, err error)
 }
 
 const fileIndent = "  "
