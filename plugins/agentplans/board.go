@@ -1,12 +1,10 @@
 package agentplans
 
 import (
-	"fmt"
 	"path/filepath"
 	"strings"
 
 	"github.com/ghmeier/operator/internal/plugin"
-	"github.com/ghmeier/operator/internal/ui"
 )
 
 const shownPullRequests = 3
@@ -45,9 +43,7 @@ func board(settings settings) plugin.Board {
 			plugin.TextColumn(StatusColumn, 12, false, func(row plugin.Row) string { return row.(Row).Doc.Status }),
 			plugin.TextColumn("Tags", 30, false, func(row plugin.Row) string { return strings.Join(row.(Row).Doc.Tags, ", ") }),
 			plugin.TextColumn("Updated", 0, false, func(row plugin.Row) string { return row.(Row).Doc.Updated }),
-			{Header: "Pull requests", Cell: func(row plugin.Row, _ any) []ui.Segment {
-				return pullRequestSegments(row.(Row).Doc.PullRequestNumbers)
-			}},
+			settings.documentPullRequestsColumn(),
 		},
 		Facets: []plugin.Facet{
 			{
@@ -92,17 +88,4 @@ func (settings settings) restoreRows(saved []byte) ([]plugin.Row, error) {
 		rows = append(rows, row)
 	}
 	return rows, nil
-}
-
-func pullRequestSegments(numbers []int) []ui.Segment {
-	shown := numbers[:min(len(numbers), shownPullRequests)]
-	labels := make([]string, len(shown))
-	for index, number := range shown {
-		labels[index] = fmt.Sprintf("#%d", number)
-	}
-	segments := ui.PlainSegments(strings.Join(labels, " "))
-	if rest := len(numbers) - len(shown); rest > 0 {
-		segments = append(segments, ui.Segment{Text: fmt.Sprintf(" +%d", rest), Style: ui.DimStyle})
-	}
-	return segments
 }

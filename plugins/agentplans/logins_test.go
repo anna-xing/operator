@@ -66,6 +66,7 @@ func TestLoginsRemembersAnEmailTheForgeCouldNotMatchAndNeverAsksAgain(t *testing
 }
 
 type blockingProvider struct {
+	Provider
 	started chan struct{}
 	release chan struct{}
 }

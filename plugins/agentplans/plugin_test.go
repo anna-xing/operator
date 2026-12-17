@@ -21,11 +21,12 @@ import (
 	"github.com/ghmeier/operator/internal/plugin"
 	"github.com/ghmeier/operator/internal/plugin/plugintest"
 	"github.com/ghmeier/operator/internal/shell"
+	"github.com/ghmeier/operator/plugins/pullrequests"
 )
 
 type doc struct {
 	file, kind, title, status, updated, body string
-	branches                                 []string
+	links                                    []Link
 	tags                                     []string
 }
 
@@ -47,6 +48,20 @@ type fakeProvider struct {
 	loginByEmail map[string]string
 	err          error
 	asked        [][]string
+
+	pullRequestsByLink map[Link][]pullrequests.PullRequest
+	linksAsked         [][]Link
+}
+
+func (provider *fakeProvider) PullRequests(directory string, links []Link) (map[Link][]pullrequests.PullRequest, error) {
+	provider.mutex.Lock()
+	defer provider.mutex.Unlock()
+	provider.linksAsked = append(provider.linksAsked, links)
+	found := map[Link][]pullrequests.PullRequest{}
+	for _, link := range links {
+		found[link] = provider.pullRequestsByLink[link]
+	}
+	return found, nil
 }
 
 func (provider *fakeProvider) Logins(directory string, commitByEmail map[string]string) (map[string]string, error) {
@@ -98,8 +113,8 @@ func (apl *fakeApl) newCheckout(t *testing.T, name string, docs ...doc) string {
 			meta["status"] = example.status
 		}
 		links := []map[string]any{}
-		for _, branch := range example.branches {
-			links = append(links, map[string]any{"branch": branch})
+		for _, link := range example.links {
+			links = append(links, map[string]any{"branch": link.Branch, "commit": link.Commit})
 		}
 		files = append(files, map[string]any{"file": example.file, "type": example.kind, "meta": meta, "links": links})
 	}

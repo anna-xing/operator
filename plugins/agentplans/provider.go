@@ -1,9 +1,13 @@
 package agentplans
 
-import "github.com/ghmeier/operator/internal/registry"
+import (
+	"github.com/ghmeier/operator/internal/registry"
+	"github.com/ghmeier/operator/plugins/pullrequests"
+)
 
 type Provider interface {
 	Logins(directory string, commitByEmail map[string]string) (map[string]string, error)
+	PullRequests(directory string, links []Link) (map[Link][]pullrequests.PullRequest, error)
 }
 
 type ProviderFactory func() (Provider, error)

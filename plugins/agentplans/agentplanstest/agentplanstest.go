@@ -10,6 +10,7 @@ import (
 
 	"github.com/ghmeier/operator/internal/shell"
 	"github.com/ghmeier/operator/plugins/agentplans"
+	"github.com/ghmeier/operator/plugins/pullrequests"
 )
 
 type Plan struct {
@@ -22,6 +23,10 @@ type noAccounts struct{}
 
 func (noAccounts) Logins(string, map[string]string) (map[string]string, error) {
 	return map[string]string{}, nil
+}
+
+func (noAccounts) PullRequests(string, []agentplans.Link) (map[agentplans.Link][]pullrequests.PullRequest, error) {
+	return map[agentplans.Link][]pullrequests.PullRequest{}, nil
 }
 
 const providerName = "no-accounts"

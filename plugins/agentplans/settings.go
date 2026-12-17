@@ -23,6 +23,7 @@ type settings struct {
 	editor       config.Editor
 	providerName string
 	logins       *loginResolver
+	pullRequests *pullRequestLookup
 }
 
 func loadSettings(decodeSection func(name string, target any) error, resolvePath func(path string) (string, error)) (settings, error) {

@@ -32,6 +32,7 @@ type listing struct {
 		} `json:"meta"`
 		Links []struct {
 			Branch string `json:"branch"`
+			Commit string `json:"commit"`
 		} `json:"links"`
 	} `json:"files"`
 }
@@ -142,7 +143,7 @@ func (checkout checkout) listDocs() ([]Doc, error) {
 			Tags: file.Meta.Tags, Created: file.Meta.Created, Updated: file.Meta.Updated,
 		}
 		for _, link := range file.Links {
-			docs[index].Branches = append(docs[index].Branches, link.Branch)
+			docs[index].Links = append(docs[index].Links, Link{Branch: link.Branch, Commit: link.Commit})
 		}
 	}
 	return docs, nil

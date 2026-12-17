@@ -69,7 +69,7 @@ func (checkout checkout) fetchLinkedDocs(branchesByKey map[string]string) plugin
 		for key, branch := range branchesByKey {
 			var matching linkedDocs
 			for _, doc := range docs {
-				if slices.Contains(doc.Branches, branch) {
+				if slices.ContainsFunc(doc.Links, func(link Link) bool { return link.Branch == branch }) {
 					matching = append(matching, doc)
 				}
 			}

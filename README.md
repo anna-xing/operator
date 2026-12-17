@@ -269,7 +269,7 @@ Description view keys:
 ## Agent plans
 
 The `agent_plans` plugin adds a board of the `apl` documents (plans, research notes, and handoffs)
-in your local checkouts, newest first, with the pull request numbers each document mentions, its
+in your local checkouts, newest first, with the pull requests of each document, its
 tags, and its author (whoever first added it to the docs branch, read with git from the checkout's
 `.apl` directory; blank when git cannot say). The author is shown as the account the pull request
 board shows, which the `github` provider looks up with `gh` from the checkout's `origin` remote,
@@ -287,6 +287,13 @@ cancel) and runs
 the rest of the board works with older versions. On a terminal at least 100 columns wide the
 document also shows its notes, the newest first, in a panel on the right (`apl log <document> -m
 "…"` records one, which needs apl 0.11.0 or later); the wheel over the panel scrolls the notes.
+The `Pull requests` column lists the pull requests that contain the last commit recorded for each
+branch linked with `apl link`, found with `gh` through the `github` provider even after a squash
+merge or after the branch is deleted. It shows up to three, newest first, with merged ones dimmed and
+`+N` for the rest. Pull requests stacked on top of the branch and ones closed without merging are
+left out. The rows appear first and the column fills in when GitHub answers; until then, and for a
+document without links, it shows the pull request numbers the document's text mentions. A pull
+request that merged is not asked about again until `opr` restarts.
 When `pull_requests` is on too, its board gets a `Plan` column with the title of the document linked to each pull request's branch with `apl link
 <document> --branch <name>`, and `+N` when more documents are linked.
 

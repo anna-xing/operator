@@ -11,8 +11,13 @@ type Doc struct {
 	Created            string
 	Author             string
 	Updated            string
-	Branches           []string
+	Links              []Link
 	PullRequestNumbers []int
+}
+
+type Link struct {
+	Branch string
+	Commit string
 }
 
 type Row struct {

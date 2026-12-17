@@ -35,6 +35,7 @@ func (*agentPlansPlugin) Setup(host *plugin.Host) error {
 		return err
 	}
 	settings.logins = newLoginResolver(provider)
+	settings.pullRequests = newPullRequestLookup(provider)
 	settings.editor = host.Editor()
 	for _, check := range aplChecks() {
 		host.AddCheck(check)

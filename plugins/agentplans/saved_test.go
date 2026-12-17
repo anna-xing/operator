@@ -32,7 +32,7 @@ func TestRowSurvivesBeingSavedAndRestored(t *testing.T) {
 
 func TestSavedPlanColumnValuesAreRestoredToTheTypeTheColumnDraws(t *testing.T) {
 	linked := map[string]any{"https://example.test/pull/1": linkedDocs{
-		{File: "plan/sign-in.md", Type: "plan", Title: "Plan the sign-in form", Status: "active", Tags: []string{"auth"}, Branches: []string{"feature/sign-in"}, PullRequestNumbers: []int{1}},
+		{File: "plan/sign-in.md", Type: "plan", Title: "Plan the sign-in form", Status: "active", Tags: []string{"auth"}, Links: []Link{{Branch: "feature/sign-in", Commit: "aaa"}}, PullRequestNumbers: []int{1}},
 	}}
 	saved, err := json.Marshal(linked)
 	if err != nil {
@@ -70,5 +70,20 @@ func TestRestoredRowsFollowTheCurrentCheckoutsAndDropRepositoriesThatAreNoLonger
 
 	if err != nil || !reflect.DeepEqual(restored, rows[:1]) {
 		t.Fatalf("restored = %+v, err = %v, expected %+v", restored, err, rows[:1])
+	}
+}
+
+func TestRowsSavedBeforeDocumentsHeldLinksRestoreWithoutLinks(t *testing.T) {
+	apl := installFakeApl(t, false)
+	loaded, err := loadSettingsFor(t, apl.newCheckout(t, "storefront", activePlan()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := `[{"Repository":"storefront","Doc":{"File":"plan/sign-in.md","Type":"plan","Branches":["feature/sign-in"]}}]`
+
+	restored, err := board(loaded).Restore([]byte(saved))
+
+	if err != nil || len(restored) != 1 || len(restored[0].(Row).Doc.Links) != 0 {
+		t.Fatalf("restored = %+v, err = %v", restored, err)
 	}
 }

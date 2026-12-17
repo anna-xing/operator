@@ -28,14 +28,14 @@ func newPlanFixture(t *testing.T) planFixture {
 	updated := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
 	example := planFixture{
 		apl:   apl,
-		first: doc{file: "plan/sign-in.md", kind: "plan", title: "Plan the sign-in form", updated: "2026-11-12", branches: []string{"feature/sign-in"}},
+		first: doc{file: "plan/sign-in.md", kind: "plan", title: "Plan the sign-in form", updated: "2026-11-12", links: []Link{{Branch: "feature/sign-in", Commit: "aaa"}}},
 		linked: pullrequests.PullRequest{
 			Repository: source, Number: 1, Title: "Add the sign-in form", URL: "https://example.test/pull/1", Author: "alice", HeadBranch: "feature/sign-in", UpdatedAt: updated,
 		},
 		unlinked: pullrequests.PullRequest{
 			Repository: source, Number: 2, Title: "Tidy the build scripts", URL: "https://example.test/pull/2", Author: "bob", HeadBranch: "chore/tidy", UpdatedAt: updated.Add(-time.Hour),
 		},
-		second: doc{file: "research/passwords.md", kind: "research", title: "Research password rules", updated: "2026-11-11", branches: []string{"feature/sign-in"}},
+		second: doc{file: "research/passwords.md", kind: "research", title: "Research password rules", updated: "2026-11-11", links: []Link{{Branch: "feature/sign-in", Commit: "aaa"}}},
 	}
 	example.checkout = apl.newCheckout(t, source.Name, example.first)
 	return example
@@ -128,7 +128,7 @@ func TestPlanColumnShowsTheFirstTitleAndCountsTheOtherDocumentsLinkedToTheBranch
 
 func TestPlanColumnKeepsPullRequestsOfTheSamePlanTogether(t *testing.T) {
 	example := newPlanFixture(t)
-	example.first.branches = []string{example.linked.HeadBranch, "feature/sign-in-validation"}
+	example.first.links = []Link{{Branch: example.linked.HeadBranch}, {Branch: "feature/sign-in-validation"}}
 	example.checkout = example.apl.newCheckout(t, example.linked.Repository.Name, example.first)
 	samePlan := example.unlinked
 	samePlan.Number, samePlan.Title, samePlan.URL = 4, "Validate the sign-in form", "https://example.test/pull/4"
