@@ -1,0 +1,35 @@
+diff -ruN a/ansi/baseelement.go b/ansi/baseelement.go
+--- a/ansi/baseelement.go	2026-12-17 10:33:15
++++ b/ansi/baseelement.go	2026-12-17 10:33:15
+@@ -1,11 +1,8 @@
+ package ansi
+ 
+ import (
+-	"bytes"
+-	"fmt"
+ 	"io"
+ 	"strings"
+-	"text/template"
+ 
+ 	"github.com/muesli/termenv"
+ 	"golang.org/x/text/cases"
+@@ -21,18 +18,7 @@
+ }
+ 
+ func formatToken(format string, token string) (string, error) {
+-	var b bytes.Buffer
+-
+-	v := make(map[string]interface{})
+-	v["text"] = token
+-
+-	tmpl, err := template.New(format).Funcs(TemplateFuncMap).Parse(format)
+-	if err != nil {
+-		return "", fmt.Errorf("glamour: error parsing template: %w", err)
+-	}
+-
+-	err = tmpl.Execute(&b, v)
+-	return b.String(), err
++	return strings.ReplaceAll(format, "{{.text}}", token), nil
+ }
+ 
+ func renderText(w io.Writer, p termenv.Profile, rules StylePrimitive, s string) {

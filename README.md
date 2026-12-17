@@ -703,6 +703,12 @@ make install   # builds to ~/.local/bin/opr
 make test
 ```
 
+`make install` and releases build against a copy of the glamour markdown library in `.build`,
+made by `scripts/prepare-glamour.sh` from `scripts/glamour.patch`. The patch replaces one use of
+`text/template`, which makes Go keep every exported method in the program and adds about 3 MB to
+the binary. When a glamour upgrade makes the patch fail to apply, the script and the CI build
+step say so; update `scripts/glamour.patch` against the new version.
+
 To release, push a version tag. The release workflow builds the binaries, publishes a
 GitHub release, and updates the Homebrew tap:
 

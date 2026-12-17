@@ -4,13 +4,17 @@ project_name: opr
 
 before:
   hooks:
-    - go vet ./...
-    - go test ./...
+    - scripts/prepare-glamour.sh
+    - go vet -modfile=.build/go.mod ./...
+    - go test -modfile=.build/go.mod ./...
 
 builds:
   - binary: opr
     env:
       - CGO_ENABLED=0
+    flags:
+      - -trimpath
+      - -modfile=.build/go.mod
     goos:
       - darwin
       - linux

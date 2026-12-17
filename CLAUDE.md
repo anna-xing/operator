@@ -13,7 +13,7 @@ on them. Everything a person can vary lives in a configuration file, and feature
 
 ```bash
 make test                          # go test -race ./...
-make install                       # builds to ~/.local/bin/opr
+make install                       # builds to ~/.local/bin/opr, against the patched glamour in .build
 go vet ./... && gofmt -l .         # both must be clean before a commit
 go test ./internal/plugin/ -run TestName   # one package or one test while iterating
 go run . --config <file> --once    # print every board and exit; read-only
@@ -22,7 +22,9 @@ git tag v0.2.0 && git push origin v0.2.0   # release: builds binaries and update
 
 Never run a bare `go build ./...` or `go build .` in the repository: it writes an `operator`
 binary into the working tree. Use `make install`, or pass `-o` with a path outside the
-repository.
+repository. `scripts/prepare-glamour.sh` writes `.build/`, a patched copy of glamour that
+makes release binaries about 3 MB smaller; a glamour upgrade that breaks `scripts/glamour.patch`
+fails that script and the CI build step, and the fix is to update the patch.
 
 ## Architecture
 

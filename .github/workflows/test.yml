@@ -27,3 +27,7 @@ jobs:
           test -z "$(gofmt -l .)"
       - name: Test
         run: make test
+      - name: Build with the patched glamour
+        run: |
+          scripts/prepare-glamour.sh
+          go build -modfile=.build/go.mod -trimpath -o "$RUNNER_TEMP/opr" .
