@@ -9,11 +9,13 @@ import (
 	"github.com/ghmeier/operator/plugins/pullrequests"
 )
 
+const planColumn = "Plan"
+
 type linkedDocs []Doc
 
 func (settings settings) pullRequestColumn() plugin.Column {
 	return plugin.Column{
-		Header:   "Plan",
+		Header:   planColumn,
 		MaxWidth: 30,
 		Restore:  plugin.RestoreValues[linkedDocs],
 		Cell: func(_ plugin.Row, data any) []ui.Segment {

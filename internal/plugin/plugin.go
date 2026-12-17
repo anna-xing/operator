@@ -71,6 +71,7 @@ type Selection struct {
 	boardIndex int
 	cell       func(columnHeader string) []ui.Segment
 	latest     func() (Selection, bool)
+	on         func(boardName, rowKey string) (Selection, bool)
 	actions    []Action
 }
 
@@ -100,6 +101,18 @@ func (selection Selection) Latest() Selection {
 		}
 	}
 	return selection
+}
+
+func (selection Selection) On(boardName, rowKey string) (Selection, bool) {
+	if selection.on == nil {
+		return Selection{}, false
+	}
+	return selection.on(boardName, rowKey)
+}
+
+func (selection Selection) Open(screen Screen) Effect {
+	board := selection.boardIndex
+	return Effect{Screen: screen, screenBoard: &board}
 }
 
 func (selection Selection) current() (Selection, bool) {
@@ -207,6 +220,8 @@ type Effect struct {
 	Copy       string
 	Screen     Screen
 	Edit       *Edit
+
+	screenBoard *int
 }
 
 type Edit struct {

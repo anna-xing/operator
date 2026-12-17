@@ -481,6 +481,14 @@ another tab is in view when it arrives. A screen has no notice of its own: it ru
 same place whether it comes from a board or a screen. A key press clears the notice of the
 board it reaches, unless a command is still running on that board.
 
+A plugin can open a screen that belongs to another board, such as a document view that an
+action on the pull request board opens. `selection.On(boardName, rowKey)` returns the selection
+of a row on that board, found even when its filters hide the row, or false when there is no such
+board or row. Return `selection.Open(screen)` from the action with that selection, and the
+screen opens in the tab where the action ran, while its notices, actions, and screens it opens
+in turn belong to the board of the selection. `On` reads the board's rows, so call it only on the
+update loop.
+
 A screen that shows keys for the board's actions should label them from the board's latest
 copy of the selection, because an action it ran may have changed the row. `selection.Latest()`
 returns that copy, found by the row's key, or the selection itself once the board no longer has

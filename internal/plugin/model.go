@@ -129,6 +129,7 @@ func (host *Host) Model() *Model {
 	model := &Model{refreshInterval: host.file.RefreshInterval, now: time.Now, width: 120, height: 30, textCommand: host.file.Editor.TextCommand, events: host.events, tools: newToolHub(host), shutdowns: host.shutdowns}
 	for index, spec := range host.boards {
 		next := &boardState{
+			model:          model,
 			spec:           spec,
 			owner:          host.boardOwners[index],
 			index:          index,
@@ -879,11 +880,21 @@ func (m *Model) execute(asked question) tea.Cmd {
 			commandFinishedMessage{refresh: effect.Refresh, refreshRow: effect.RefreshRow, after: effect.After, offered: offered}))
 	}
 	if effect.Screen != nil {
-		owner := &m.tabs[m.boards[index].tab]
-		owner.screens = append(owner.screens, openScreen{screen: effect.Screen, board: index})
+		m.pushScreen(index, effect)
 		commands = append(commands, effect.Screen.Init())
 	}
 	return tea.Batch(commands...)
+}
+
+func (m *Model) pushScreen(index int, effect Effect) {
+	tabIndex, belongsTo := m.boards[index].tab, index
+	if effect.screenBoard != nil {
+		belongsTo = *effect.screenBoard
+	} else if shown := m.shownScreens(); len(shown) > 0 && shown[len(shown)-1].board == index {
+		tabIndex = m.currentTab()
+	}
+	owner := &m.tabs[tabIndex]
+	owner.screens = append(owner.screens, openScreen{screen: effect.Screen, board: belongsTo})
 }
 
 func (m *Model) handleAnswerKey(key string) tea.Cmd {

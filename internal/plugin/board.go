@@ -17,6 +17,7 @@ func (origin fetchOrigin) olderThan(other fetchOrigin) bool {
 }
 
 type boardState struct {
+	model          *Model
 	spec           Board
 	index          int
 	tab            int
@@ -123,6 +124,18 @@ func (board *boardState) selectionOf(row Row) Selection {
 				return Selection{}, false
 			}
 			return board.selectionOf(current), true
+		},
+		on: func(boardName, rowKey string) (Selection, bool) {
+			index, found := board.model.boardIndexOf(boardName)
+			if !found {
+				return Selection{}, false
+			}
+			other := board.model.boards[index]
+			row, found := other.rowWithKey(rowKey)
+			if !found {
+				return Selection{}, false
+			}
+			return other.selectionOf(row), true
 		},
 		actions: board.spec.Actions,
 	}
