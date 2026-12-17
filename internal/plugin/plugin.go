@@ -244,6 +244,7 @@ type Facet struct {
 	Single          bool
 	Selected        []string
 	CycleKey        string
+	GivenForThisRun bool
 }
 
 func (board Board) displayTitle() string {

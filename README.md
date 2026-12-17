@@ -155,8 +155,8 @@ is reported at startup with the file, the table, and the key.
 ```
 opr                    # interactive board
 opr --once             # print every board and exit
-opr --bots             # start on bot-authored pull requests
-opr --repo storefront  # start with only this repository selected, as a name or owner/name (repeatable)
+opr --bots             # start on bot-authored pull requests, for this run only
+opr --repo storefront  # start with only this repository selected, as a name or owner/name (repeatable), for this run only
 opr --config <path>    # use a configuration file at this path
 opr --init             # write a starter configuration file
 opr --setup            # check the configuration and the machine; exits 1 on a problem
@@ -654,6 +654,16 @@ counts of a pull request, the last run of a workflow, and the plan and session o
 These are saved after each load that succeeds, in `boards-<twelve characters>.json` beside the feeds
 file, and nothing in them is reported as a change. A file that cannot be read is ignored. Run with
 `--once`, `opr` neither reads nor writes it.
+
+The filters you choose in the filter menu (`f`), such as repositories, authors, type, and status,
+are remembered too, for each configuration file, in `filters-<twelve characters>.json` beside the
+other state files. They are restored at the next start. A repository or other option that is no
+longer configured is ignored, and an option that was never seen before starts with its usual
+default. If every saved option of a filter has been removed from the configuration, the filter
+shows its defaults instead of an empty board. `--repo` and `--bots` apply to one run only: they
+are neither restored over nor saved, so the filters you saved earlier come back on the next run
+without them. A file that cannot be read is ignored. Run with `--once`, `opr` neither reads nor
+writes it and shows the configured defaults.
 
 ## Extending
 

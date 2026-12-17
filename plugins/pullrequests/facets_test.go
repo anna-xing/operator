@@ -136,3 +136,28 @@ func TestResolveRepositoriesNeedsTheFullNameOfAShortNameSharedByTwoOwners(t *tes
 		t.Fatalf("names = %v, err = %v", names, fullErr)
 	}
 }
+
+func TestFlagsMarkOnlyTheirOwnFacetsAsGivenForThisRun(t *testing.T) {
+	provider := newFakeProvider()
+	tests := []struct {
+		name         string
+		repositories []string
+		showBots     bool
+		given        map[string]bool
+	}{
+		{"no flags", nil, false, map[string]bool{"Repositories": false, "Authors": false}},
+		{"repo flag", []string{provider.repositories[0].FullName()}, false, map[string]bool{"Repositories": true, "Authors": false}},
+		{"bots flag", nil, true, map[string]bool{"Repositories": false, "Authors": true}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			board := &pullRequestBoard{provider: provider}
+
+			for _, facet := range board.facets(test.repositories, test.showBots) {
+				if facet.GivenForThisRun != test.given[facet.Title] {
+					t.Fatalf("%s: GivenForThisRun = %v", facet.Title, facet.GivenForThisRun)
+				}
+			}
+		})
+	}
+}

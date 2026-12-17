@@ -105,6 +105,7 @@ type Model struct {
 	startFeedTimer  func(feed, generation int, delay time.Duration) tea.Cmd
 	feedFile        *feedStateFile
 	boardsFile      *savedBoardsFile
+	filtersFile     *filterStateFile
 	now             func() time.Time
 	width           int
 	height          int
@@ -159,6 +160,7 @@ func (host *Host) InteractiveModel() (*Model, error) {
 	}
 	model := host.Model()
 	model.rememberFeeds(host.path)
+	model.rememberFilters(host.path)
 	model.rememberBoards(host.path)
 	return model, nil
 }
@@ -709,8 +711,7 @@ func (m *Model) handleKey(key string) tea.Cmd {
 	}
 	switch m.mode {
 	case filterMode:
-		m.handleFilterMenuKey(key)
-		return nil
+		return m.handleFilterMenuKey(key)
 	case confirmMode, choiceMode:
 		return m.handleAnswerKey(key)
 	}
@@ -927,14 +928,16 @@ func (m *Model) handleConfirmKey(key string) tea.Cmd {
 	return nil
 }
 
-func (m *Model) handleFilterMenuKey(key string) {
+func (m *Model) handleFilterMenuKey(key string) tea.Cmd {
 	board := m.current()
 	switch key {
 	case "f", "esc", "enter":
 		m.mode = boardMode
-		return
+		return nil
 	}
 	if handleFilterKey(board.facets, &board.menuCursor, key) {
 		board.applyFilters()
+		return m.saveFilters(board)
 	}
+	return nil
 }

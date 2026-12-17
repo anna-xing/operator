@@ -278,6 +278,9 @@ header. The facet adds a
 choice to the filter menu (`f`): its `Value` function says which option a row has, and with no
 `Selected` set, every option starts selected. A facet with `OptionsFromRows` also gets an option
 for every other value its loaded rows have, so a plugin need not know the values in advance.
+The host remembers what a person chooses in each facet between runs. A facet whose selection was
+given for this run, such as by a command-line flag, sets `GivenForThisRun`, and the host then
+neither restores nor saves that facet.
 
 An action is a key and a `Run` function. `Run` does not do the work. It returns a
 `plugin.Effect` that describes it, and the host carries it out: `Notice` goes in the status

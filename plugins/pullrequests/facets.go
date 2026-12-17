@@ -23,10 +23,11 @@ func (board *pullRequestBoard) facets(selectedRepositories []string, showBots bo
 	}
 	return []plugin.Facet{
 		{
-			Title:    "Repositories",
-			Options:  repositoryOptions,
-			Selected: selectedRepositories,
-			Value:    func(row plugin.Row) string { return row.(Row).PullRequest.Repository.FullName() },
+			Title:           "Repositories",
+			Options:         repositoryOptions,
+			Selected:        selectedRepositories,
+			GivenForThisRun: len(selectedRepositories) > 0,
+			Value:           func(row plugin.Row) string { return row.(Row).PullRequest.Repository.FullName() },
 		},
 		{
 			Title:   "Authors",
@@ -37,9 +38,10 @@ func (board *pullRequestBoard) facets(selectedRepositories []string, showBots bo
 				}
 				return people
 			},
-			Single:   true,
-			Selected: []string{selectedAuthors},
-			CycleKey: "b",
+			Single:          true,
+			Selected:        []string{selectedAuthors},
+			CycleKey:        "b",
+			GivenForThisRun: showBots,
 		},
 	}
 }
