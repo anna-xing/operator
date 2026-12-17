@@ -86,6 +86,9 @@ func (selection LineSelection) Highlighted(shown []string, first, width int) []s
 }
 
 func Highlight(line string, width int) string {
+	if strings.ContainsRune(line, ImagePlaceholder) {
+		return line
+	}
 	return SelectedStyle.Render(Fit(ansi.Strip(line), width))
 }
 

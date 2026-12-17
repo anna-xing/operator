@@ -165,3 +165,11 @@ func TestSelectedTextDropsImagePlaceholders(t *testing.T) {
 		t.Fatalf("text = %q", text)
 	}
 }
+
+func TestHighlightLeavesALineWithAnImagePlaceholderAsItIs(t *testing.T) {
+	row := "\x1b[38;2;0;0;1m" + string(ImagePlaceholder) + "\u0305\u0305\x1b[39m"
+
+	if highlighted := Highlight(row, 20); highlighted != row {
+		t.Fatalf("highlighted = %q", highlighted)
+	}
+}

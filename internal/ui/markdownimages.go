@@ -17,7 +17,7 @@ type MarkdownImage struct {
 	Alt        string
 	Address    string
 	Width      int
-	InTable    bool
+	Inline     bool
 }
 
 const defaultImageAlt = "image"
@@ -25,6 +25,8 @@ const defaultImageAlt = "image"
 var (
 	markdownImagePattern = regexp.MustCompile(`!\[([^\]\n]*)\]\(\s*(<[^>\n]*>|[^\s)]*)(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)`)
 	imageTagPattern      = regexp.MustCompile(`(?i)<img\b[^>]*>`)
+	linkTextPattern      = regexp.MustCompile(`\[((?:[^\[\]\n]|!\[[^\]\n]*\]\([^)\n]*\))*)\]\([^)\n]*\)`)
+	anchorPattern        = regexp.MustCompile(`(?is)<a\b[^>]*>.*?</a>`)
 )
 
 func MarkdownImages(body string) []MarkdownImage {
@@ -44,11 +46,25 @@ func MarkdownImages(body string) []MarkdownImage {
 		return image.Address == "" || slices.ContainsFunc(code, func(span [2]int) bool { return image.Start >= span[0] && image.Start < span[1] })
 	})
 	slices.SortFunc(found, func(first, second MarkdownImage) int { return first.Start - second.Start })
+	linked := linkedRanges(body)
 	for index := range found {
-		lineStart := strings.LastIndexByte(body[:found[index].Start], '\n') + 1
-		found[index].InTable = strings.HasPrefix(strings.TrimLeft(body[lineStart:found[index].Start], " \t"), "|")
+		image := &found[index]
+		lineStart := strings.LastIndexByte(body[:image.Start], '\n') + 1
+		inTableRow := strings.HasPrefix(strings.TrimLeft(body[lineStart:image.Start], " \t"), "|")
+		image.Inline = inTableRow || slices.ContainsFunc(linked, func(span [2]int) bool { return image.Start >= span[0] && image.End <= span[1] })
 	}
 	return found
+}
+
+func linkedRanges(body string) [][2]int {
+	var spans [][2]int
+	for _, match := range linkTextPattern.FindAllStringSubmatchIndex(body, -1) {
+		spans = append(spans, [2]int{match[2], match[3]})
+	}
+	for _, match := range anchorPattern.FindAllStringIndex(body, -1) {
+		spans = append(spans, [2]int{match[0], match[1]})
+	}
+	return spans
 }
 
 func imageFromTag(tag string) (MarkdownImage, bool) {
@@ -108,7 +124,7 @@ func withTextImages(body string) string {
 			continue
 		}
 		replacement := textImage(image)
-		if !image.InTable {
+		if !image.Inline {
 			replacement = "\n\n" + replacement + "\n\n"
 		}
 		body = body[:image.Start] + replacement + body[image.End:]

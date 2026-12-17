@@ -32,11 +32,14 @@ func TestRenderMarkdownRemovesEscapeCharacters(t *testing.T) {
 func TestRenderMarkdownShowsTheAltTextAndAddressOfAnImageTag(t *testing.T) {
 	const address = "https://github.com/user-attachments/assets/0b0d1f3c"
 	for name, body := range map[string]string{
-		"alone":        "Before\n\n<img width=\"300\" alt=\"the dialog\" src=\"" + address + "\">\n",
-		"in a block":   "<p align=\"center\"><img alt=\"the dialog\" src=\"" + address + "\"></p>\n",
-		"in a table":   "| a | b |\n| - | - |\n| <img alt=\"the dialog\" src=\"" + address + "\"> | x |\n",
-		"without alt":  "<img src=\"" + address + "\">",
-		"self-closing": "<IMG SRC=\"" + address + "\" alt=\"the dialog\" />",
+		"alone":         "Before\n\n<img width=\"300\" alt=\"the dialog\" src=\"" + address + "\">\n",
+		"in a block":    "<p align=\"center\"><img alt=\"the dialog\" src=\"" + address + "\"></p>\n",
+		"in a table":    "| a | b |\n| - | - |\n| <img alt=\"the dialog\" src=\"" + address + "\"> | x |\n",
+		"without alt":   "<img src=\"" + address + "\">",
+		"in a link":     "[<img alt=\"the dialog\" src=\"" + address + "\">](https://example.test/open)\n",
+		"an image link": "[![the dialog](" + address + ")](https://example.test/open)\n",
+		"in an anchor":  "Open: <a href=\"https://example.test/open\"><img alt=\"the dialog\" src=\"" + address + "\"></a>\n",
+		"self-closing":  "<IMG SRC=\"" + address + "\" alt=\"the dialog\" />",
 	} {
 		rendered := ansi.Strip(strings.Join(RenderMarkdown(body, 120), "\n"))
 
@@ -76,10 +79,47 @@ func TestMarkdownImagesReportsTableRowsAndTheWidthAttribute(t *testing.T) {
 	if len(images) != 2 {
 		t.Fatalf("images = %+v", images)
 	}
-	if images[0].Address != "a.png" || images[0].Alt != "plain" || images[0].InTable {
+	if images[0].Address != "a.png" || images[0].Alt != "plain" || images[0].Inline {
 		t.Fatalf("first image = %+v", images[0])
 	}
-	if images[1].Address != "b.png" || images[1].Width != 250 || !images[1].InTable {
+	if images[1].Address != "b.png" || images[1].Width != 250 || !images[1].Inline {
 		t.Fatalf("second image = %+v", images[1])
+	}
+}
+
+func TestRenderMarkdownKeepsAnImageInsideALinkInlineAndTheLinkReadable(t *testing.T) {
+	const (
+		image = "https://example.test/badge.svg"
+		link  = "https://example.test/open"
+	)
+	for name, body := range map[string]string{
+		"tag in a link":    "[<img alt=\"Open in X\" src=\"" + image + "\">](" + link + ")",
+		"image in a link":  "[![Open in X](" + image + ")](" + link + ")",
+		"tag in an anchor": "<a href=\"" + link + "\"><img alt=\"Open in X\" src=\"" + image + "\"></a>",
+	} {
+		rendered := RenderMarkdown(body, 200)
+
+		plain := ansi.Strip(strings.Join(rendered, "\n"))
+		if len(rendered) != 1 || !strings.Contains(plain, "Open in X") || !strings.Contains(plain, image) {
+			t.Errorf("%s: rendered = %q", name, rendered)
+		}
+		if name != "tag in an anchor" && !strings.Contains(plain, link) {
+			t.Errorf("%s: the link address is missing: %q", name, plain)
+		}
+	}
+}
+
+func TestMarkdownImagesMarksImagesInsideLinksAndTablesAsInline(t *testing.T) {
+	body := "![free](a.png)\n\n[![linked](b.png)](u)\n\n[<img src=\"c.png\">](u)\n\n<a href=\"u\"><img src=\"d.png\"></a>\n\n| ![cell](e.png) |\n"
+
+	var inline []string
+	for _, image := range MarkdownImages(body) {
+		if image.Inline {
+			inline = append(inline, image.Address)
+		}
+	}
+
+	if strings.Join(inline, " ") != "b.png c.png d.png e.png" {
+		t.Fatalf("inline images = %v", inline)
 	}
 }

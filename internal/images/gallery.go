@@ -92,7 +92,7 @@ func (gallery *Gallery) Load(bodies []string, fetch func(address string) ([]byte
 	var addresses []string
 	for _, body := range bodies {
 		for _, image := range ui.MarkdownImages(body) {
-			if _, known := gallery.entries[image.Address]; known || image.InTable {
+			if _, known := gallery.entries[image.Address]; known || image.Inline {
 				continue
 			}
 			gallery.entries[image.Address] = &entry{}
@@ -206,7 +206,7 @@ func (gallery *Gallery) Render(body string, width int) []string {
 	for index := len(images) - 1; index >= 0; index-- {
 		image := images[index]
 		loaded := gallery.entries[image.Address]
-		if image.InTable || loaded == nil || !loaded.loaded {
+		if image.Inline || loaded == nil || !loaded.loaded {
 			continue
 		}
 		token := fmt.Sprintf("%s%dx", prefix, index)

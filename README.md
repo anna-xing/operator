@@ -152,8 +152,8 @@ Images in pull request descriptions, comments, and agent plan documents are draw
 in kitty and ghostty, when `images` is `"auto"` and the terminal can read operator's files, which
 rules out tmux and ssh sessions. In every other terminal, and with `images = "off"`, an image shows
 as its alt text and address. Only GitHub attachments and images beside a plan document are fetched;
-an image hosted anywhere else stays a link, because loading it would tell its owner that the
-description was read. Downloaded images are cached in the user cache directory under `opr/images`
+an image hosted anywhere else stays a link, because an image on another host would tell its owner
+that the description was read. Downloaded images are cached in the user cache directory under `opr/images`
 for 30 days.
 
 A mistake in the file, such as an unknown key or a repository not written as `owner/name`,
