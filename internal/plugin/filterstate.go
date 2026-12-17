@@ -69,10 +69,7 @@ func (file *filterStateFile) remember(boardName string, facets []facetState) tea
 
 func (file *filterStateFile) write() {
 	file.mutex.Lock()
-	boards := make(map[string]savedFacets, len(file.boards))
-	for name, facets := range file.boards {
-		boards[name] = facets
-	}
+	boards := maps.Clone(file.boards)
 	file.mutex.Unlock()
 	_ = WriteStateFile(file.path, filterStateDocument{Filters: boards})
 }
@@ -97,32 +94,21 @@ func (m *Model) rememberFilters(configurationPath string) {
 }
 
 func (state *facetState) restore(saved map[string]bool) {
-	if len(saved) == 0 {
-		return
-	}
-	if state.facet.Single {
+	switch {
+	case len(saved) == 0:
+	case state.facet.Single:
 		state.restoreSingle(saved)
-		return
+	case state.facet.OptionsFromRows:
+		state.selected = maps.Clone(saved)
+	default:
+		state.restoreFixed(saved)
 	}
-	restored := maps.Clone(saved)
-	if !state.facet.OptionsFromRows {
-		restored = maps.Clone(state.selected)
-		for _, option := range state.fixedOptions {
-			if value, found := saved[option.Value]; found {
-				restored[option.Value] = value
-			}
-		}
-		if countSelected(restored) == 0 && countSelected(saved) > 0 {
-			return
-		}
-	}
-	state.selected = restored
 }
 
 func (state *facetState) restoreSingle(saved map[string]bool) {
 	var chosen []string
 	for value, on := range saved {
-		if on && (state.facet.OptionsFromRows || slices.ContainsFunc(state.fixedOptions, func(option FacetOption) bool { return option.Value == value })) {
+		if on && (state.facet.OptionsFromRows || state.hasFixedOption(value)) {
 			chosen = append(chosen, value)
 		}
 	}
@@ -131,14 +117,30 @@ func (state *facetState) restoreSingle(saved map[string]bool) {
 	}
 }
 
-func countSelected(selected map[string]bool) int {
-	count := 0
-	for _, on := range selected {
-		if on {
-			count++
+func (state *facetState) restoreFixed(saved map[string]bool) {
+	restored := maps.Clone(state.selected)
+	for _, option := range state.fixedOptions {
+		if value, found := saved[option.Value]; found {
+			restored[option.Value] = value
 		}
 	}
-	return count
+	if !anySelected(restored) && anySelected(saved) {
+		return
+	}
+	state.selected = restored
+}
+
+func anySelected(selected map[string]bool) bool {
+	for _, on := range selected {
+		if on {
+			return true
+		}
+	}
+	return false
+}
+
+func (state *facetState) hasFixedOption(value string) bool {
+	return slices.ContainsFunc(state.fixedOptions, func(option FacetOption) bool { return option.Value == value })
 }
 
 func (m *Model) saveFilters(board *boardState) tea.Cmd {
