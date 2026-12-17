@@ -192,9 +192,7 @@ func writePNG(directory, path string, decoded image.Image) error {
 }
 
 func (gallery *Gallery) Render(body string, width int) []string {
-	gallery.mutex.Lock()
-	defer gallery.mutex.Unlock()
-	if gallery.output == nil {
+	if !gallery.enabled() {
 		return ui.RenderMarkdown(body, width)
 	}
 	prefix := tokenPrefix
@@ -202,18 +200,21 @@ func (gallery *Gallery) Render(body string, width int) []string {
 		prefix += "x"
 	}
 	rowsByToken := map[string][]string{}
-	images := ui.MarkdownImages(body)
-	for index := len(images) - 1; index >= 0; index-- {
-		image := images[index]
-		loaded := gallery.entries[image.Address]
-		if image.Inline || loaded == nil || !loaded.loaded {
+	var withTokens strings.Builder
+	consumed := 0
+	for index, image := range ui.MarkdownImages(body) {
+		rows := gallery.placeholderRows(image, width)
+		if rows == nil {
 			continue
 		}
 		token := fmt.Sprintf("%s%dx", prefix, index)
-		rowsByToken[token] = gallery.placeholderRows(image, *loaded, width)
-		body = body[:image.Start] + "\n\n" + token + "\n\n" + body[image.End:]
+		rowsByToken[token] = rows
+		withTokens.WriteString(body[consumed:image.Start])
+		withTokens.WriteString("\n\n" + token + "\n\n")
+		consumed = image.End
 	}
-	rendered := ui.RenderMarkdown(body, width)
+	withTokens.WriteString(body[consumed:])
+	rendered := ui.RenderMarkdown(withTokens.String(), width)
 	if len(rowsByToken) == 0 {
 		return rendered
 	}
@@ -238,15 +239,32 @@ func (gallery *Gallery) Render(body string, width int) []string {
 	return lines
 }
 
-func (gallery *Gallery) placeholderRows(image ui.MarkdownImage, loaded entry, width int) []string {
-	columns, rows := cellSize(loaded.width, loaded.height, image.Width, width)
+func (gallery *Gallery) enabled() bool {
+	gallery.mutex.Lock()
+	defer gallery.mutex.Unlock()
+	return gallery.output != nil
+}
+
+func (gallery *Gallery) placeholderRows(image ui.MarkdownImage, width int) []string {
+	gallery.mutex.Lock()
+	loaded, found := gallery.entries[image.Address]
+	if image.Inline || !found || !loaded.loaded {
+		gallery.mutex.Unlock()
+		return nil
+	}
+	picture := *loaded
+	columns, rows := cellSize(picture.width, picture.height, image.Width, width)
 	key := placement{address: image.Address, columns: columns, rows: rows}
 	id, sent := gallery.ids[key]
 	if !sent {
 		id = uint32(len(gallery.ids) + 1)
 		gallery.ids[key] = id
-		encodedPath := base64.StdEncoding.EncodeToString([]byte(loaded.path))
-		_, _ = fmt.Fprintf(gallery.output, "\x1b_Ga=T,U=1,i=%d,f=100,t=f,c=%d,r=%d,q=2;%s\x1b\\", id, columns, rows, encodedPath)
+	}
+	output := gallery.output
+	gallery.mutex.Unlock()
+	if !sent {
+		encodedPath := base64.StdEncoding.EncodeToString([]byte(picture.path))
+		_, _ = fmt.Fprintf(output, "\x1b_Ga=T,U=1,i=%d,f=100,t=f,c=%d,r=%d,q=2;%s\x1b\\", id, columns, rows, encodedPath)
 	}
 	lines := make([]string, rows)
 	for row := range lines {

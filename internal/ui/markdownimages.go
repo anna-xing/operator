@@ -113,9 +113,9 @@ func codeRanges(body string) [][2]int {
 }
 
 func withTextImages(body string) string {
-	images := MarkdownImages(body)
-	for index := len(images) - 1; index >= 0; index-- {
-		image := images[index]
+	var rewritten strings.Builder
+	consumed := 0
+	for _, image := range MarkdownImages(body) {
 		if !strings.HasPrefix(body[image.Start:], "<") {
 			continue
 		}
@@ -123,9 +123,12 @@ func withTextImages(body string) string {
 		if !image.Inline {
 			replacement = "\n\n" + replacement + "\n\n"
 		}
-		body = body[:image.Start] + replacement + body[image.End:]
+		rewritten.WriteString(body[consumed:image.Start])
+		rewritten.WriteString(replacement)
+		consumed = image.End
 	}
-	return body
+	rewritten.WriteString(body[consumed:])
+	return rewritten.String()
 }
 
 func textImage(image MarkdownImage) string {
