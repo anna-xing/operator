@@ -15,6 +15,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/ghmeier/operator/internal/images"
 	"github.com/ghmeier/operator/internal/plugin"
 	"github.com/ghmeier/operator/internal/plugin/plugintest"
 	"github.com/ghmeier/operator/internal/shell"
@@ -344,7 +345,7 @@ func TestDocumentScreenSaysSoWhenThereAreNoNotes(t *testing.T) {
 
 func TestDocumentScreenShowsLoadingInTheNotesPanelUntilTheNotesArrive(t *testing.T) {
 	selection := plugin.Selection{Row: Row{Repository: "storefront", Doc: Doc{File: "plan/a.md"}}}
-	screen := newDocumentScreen(settings{}, selection)
+	screen := newDocumentScreen(settings{images: images.New()}, selection)
 	screen.show("The body text.")
 	screen.loading = false
 
@@ -453,7 +454,7 @@ func TestDocumentScreenWrapsTheMarkdownToTheDocumentColumnWhenTheScreenGrowsWide
 
 func TestDocumentScreenWrapsTheNotesAgainWhenTheWidthChanges(t *testing.T) {
 	selection := plugin.Selection{Row: Row{Repository: "storefront", Doc: Doc{File: "plan/a.md"}}}
-	screen := newDocumentScreen(settings{}, selection)
+	screen := newDocumentScreen(settings{images: images.New()}, selection)
 	screen.Update(notesLoadedMessage{key: screen.row.Key(), notes: []note{{Author: "Avery Quinn", Text: strings.Repeat("wrapword ", 40)}}})
 
 	wide := len(screen.noteLines(80))

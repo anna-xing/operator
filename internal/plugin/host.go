@@ -4,10 +4,14 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"io"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/ghmeier/operator/internal/config"
+	"github.com/ghmeier/operator/internal/images"
 )
 
 var reservedKeys = []string{"up", "k", "down", "j", "pgup", "pgdown", "home", "end", "f", "r", "q", "tab", "shift+tab", "left", "right", "h", "l", "ctrl+c", "1", "2", "3", "4", "5", "6", "7", "8", "9"}
@@ -54,11 +58,12 @@ type Host struct {
 	checks      []Check
 	shutdowns   []func()
 	available   []Plugin
+	gallery     *images.Gallery
 	model       *Model
 }
 
 func NewHost(path string, file *config.File, available []Plugin) (*Host, error) {
-	host := &Host{path: path, file: file, events: newEventHub(), available: available}
+	host := &Host{path: path, file: file, events: newEventHub(), available: available, gallery: images.New()}
 	if err := host.setUp(file, available); err != nil {
 		var usage usageError
 		if errors.As(err, &usage) {
@@ -260,4 +265,17 @@ func (host *Host) AddColumn(boardName string, column Column) {
 
 func (host *Host) AddAction(boardName string, action Action) {
 	host.actions = append(host.actions, pendingAction{plugin: host.current, board: boardName, action: action})
+}
+
+func (host *Host) Images() *images.Gallery { return host.gallery }
+
+func (host *Host) EnableImages(output io.Writer) {
+	if host.file.Images != config.ImagesAuto || !images.Supported(os.LookupEnv) {
+		return
+	}
+	directory, err := os.UserCacheDir()
+	if err != nil {
+		return
+	}
+	_ = host.gallery.Enable(output, filepath.Join(directory, "opr", "images"))
 }

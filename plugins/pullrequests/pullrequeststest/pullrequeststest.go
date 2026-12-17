@@ -47,6 +47,10 @@ func (provider *Provider) Timeline(pullrequests.Repository) ([]pullrequests.Time
 	return nil, nil
 }
 
+func (provider *Provider) Image(address string) ([]byte, error) {
+	return nil, fmt.Errorf("no image at %s", address)
+}
+
 func Register(t testing.TB, provider pullrequests.Provider) string {
 	t.Helper()
 	name := fmt.Sprintf("fake-%p", provider)

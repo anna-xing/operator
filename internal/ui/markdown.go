@@ -7,7 +7,7 @@ import (
 )
 
 func RenderMarkdown(body string, width int) []string {
-	body = strings.ReplaceAll(body, "\x1b", "")
+	body = withTextImages(strings.ReplaceAll(body, "\x1b", ""))
 	if strings.TrimSpace(body) == "" {
 		return nil
 	}

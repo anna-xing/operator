@@ -37,6 +37,7 @@ func (*agentPlansPlugin) Setup(host *plugin.Host) error {
 	settings.logins = newLoginResolver(provider)
 	settings.pullRequests = newPullRequestLookup(provider)
 	settings.editor = host.Editor()
+	settings.images = host.Images()
 	for _, check := range aplChecks() {
 		host.AddCheck(check)
 	}

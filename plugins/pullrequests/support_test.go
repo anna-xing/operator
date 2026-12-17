@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"reflect"
 	"slices"
@@ -123,6 +124,8 @@ type fakeProvider struct {
 	listings          int
 	reloaded          []string
 	departed          map[string]PullRequest
+	pictures          map[string][]byte
+	pictureFetches    map[string]int
 }
 
 func newFakeProvider() *fakeProvider {
@@ -384,6 +387,20 @@ func (fake *fakeProvider) Conversation(PullRequest) ([]ConversationEntry, error)
 	return fake.conversation, nil
 }
 
+func (fake *fakeProvider) Image(address string) ([]byte, error) {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	if fake.pictureFetches == nil {
+		fake.pictureFetches = map[string]int{}
+	}
+	fake.pictureFetches[address]++
+	picture, found := fake.pictures[address]
+	if !found {
+		return nil, errors.New("no picture at " + address)
+	}
+	return picture, nil
+}
+
 func (fake *fakeProvider) PostComment(pr PullRequest, target CommentTarget, body string) error {
 	return fake.change("PostComment", recordedCall{url: pr.URL, target: target, body: body, commit: pr.HeadCommit})
 }
@@ -443,6 +460,7 @@ type setup struct {
 	agentTiers    string
 	toolAddress   string
 	now           func() time.Time
+	terminal      io.Writer
 }
 
 func newSetup(provider *fakeProvider) setup {
@@ -482,6 +500,11 @@ func quotedList(names []string) string {
 
 func (s setup) withClock(now func() time.Time) setup {
 	s.now = now
+	return s
+}
+
+func (s setup) drawingImagesTo(terminal io.Writer) setup {
+	s.terminal = terminal
 	return s
 }
 
@@ -551,6 +574,11 @@ func (s setup) started(t *testing.T) *plugin.Model {
 	host, err := s.host(t)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if s.terminal != nil {
+		if err := host.Images().Enable(s.terminal, t.TempDir()); err != nil {
+			t.Fatal(err)
+		}
 	}
 	model := host.Model()
 	plugintest.Start(t, model)

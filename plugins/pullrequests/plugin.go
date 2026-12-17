@@ -11,6 +11,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/ghmeier/operator/internal/config"
+	"github.com/ghmeier/operator/internal/images"
 	"github.com/ghmeier/operator/internal/plugin"
 )
 
@@ -51,6 +52,7 @@ type pullRequestBoard struct {
 	members    *teamMemberCache
 	reviews    *pendingReviews
 	host       *plugin.Host
+	images     *images.Gallery
 }
 
 func (pullRequests *pullRequestsPlugin) Setup(host *plugin.Host) error {
@@ -75,6 +77,7 @@ func (pullRequests *pullRequestsPlugin) Setup(host *plugin.Host) error {
 		members:    newTeamMemberCache(pullRequests.now),
 		reviews:    newPendingReviews(),
 		host:       host,
+		images:     host.Images(),
 	}
 	for _, tool := range board.tools() {
 		host.AddTool(tool)

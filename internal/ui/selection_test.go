@@ -155,3 +155,13 @@ func TestDoubleClickCopiesTheLineUnderTheFirstPressWhenTheLinesMoveBetweenPresse
 		t.Fatalf("text = %q, copy = %v, expected %q", text, copy, before[2])
 	}
 }
+
+func TestSelectedTextDropsImagePlaceholders(t *testing.T) {
+	placeholderRow := "\x1b[38;2;0;0;1m" + string(ImagePlaceholder) + "\u0305\u030d" + string(ImagePlaceholder) + "\u0305\u030e\x1b[39m"
+
+	text := SelectedText([]string{"before", placeholderRow, "after"})
+
+	if text != "before\n\nafter" {
+		t.Fatalf("text = %q", text)
+	}
+}

@@ -23,6 +23,7 @@ type Provider interface {
 	RequestReview(pullRequest PullRequest, reviewer Reviewer) error
 	TeamMembers(repository Repository) ([]string, error)
 	SubmitReview(pullRequest PullRequest, review Review) error
+	Image(address string) ([]byte, error)
 }
 
 type SectionDecoder func(name string, target any) error

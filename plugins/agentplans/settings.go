@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/ghmeier/operator/internal/config"
+	"github.com/ghmeier/operator/internal/images"
 )
 
 const defaultProviderName = "github"
@@ -24,6 +25,7 @@ type settings struct {
 	providerName string
 	logins       *loginResolver
 	pullRequests *pullRequestLookup
+	images       *images.Gallery
 }
 
 func loadSettings(decodeSection func(name string, target any) error, resolvePath func(path string) (string, error)) (settings, error) {

@@ -429,3 +429,17 @@ func TestLoadRejectsAnMCPAddressThatIsNotLoopbackOrHasNoPortAndNamesTheKey(t *te
 		assertRejected(t, fmt.Sprintf("[mcp]\naddress = %q\n", address), "[mcp] address")
 	}
 }
+
+func TestLoadReadsTheImagesSettingAndDefaultsToAuto(t *testing.T) {
+	for text, expected := range map[string]string{"": ImagesAuto, `images = "auto"`: ImagesAuto, `images = "off"`: ImagesOff} {
+		file := mustLoadText(t, text)
+
+		if file.Images != expected {
+			t.Fatalf("images for %q = %q, expected %q", text, file.Images, expected)
+		}
+	}
+}
+
+func TestLoadRejectsAnImagesValueThatIsNotAutoOrOff(t *testing.T) {
+	assertRejected(t, `images = "always"`, "images")
+}

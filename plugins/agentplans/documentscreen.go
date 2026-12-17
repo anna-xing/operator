@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/ghmeier/operator/internal/images"
 	"github.com/ghmeier/operator/internal/plugin"
 	"github.com/ghmeier/operator/internal/ui"
 )
@@ -89,7 +90,7 @@ func (screen *documentScreen) rows() int {
 func (screen *documentScreen) show(body string) {
 	screen.body = body
 	documentWidth, _ := screen.splitWidths()
-	screen.lines = ui.RenderMarkdown(body, documentWidth)
+	screen.lines = screen.settings.images.Render(withLocalImageAddresses(body, screen.row), documentWidth)
 	if len(screen.lines) == 0 {
 		screen.lines = []string{ui.DimStyle.Render("This document is empty.")}
 	}
@@ -115,6 +116,11 @@ func (screen *documentScreen) update(message tea.Msg) (plugin.Screen, tea.Cmd) {
 			return screen, screen.selection.Run(plugin.Effect{Notice: "Failed: " + ui.FirstLine(message.err)})
 		}
 		screen.show(withoutFrontMatter(message.body))
+		return screen, screen.settings.images.Load([]string{withLocalImageAddresses(screen.body, screen.row)}, readLocalImage)
+	case images.LoadedMessage:
+		if !screen.loading && screen.body != "" {
+			screen.show(screen.body)
+		}
 	case notesLoadedMessage:
 		if message.key == screen.row.Key() {
 			screen.notes, screen.notesError, screen.notesLoading = message.notes, message.err, false

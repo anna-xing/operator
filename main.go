@@ -11,6 +11,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/ghmeier/operator/internal/config"
+	"github.com/ghmeier/operator/internal/images"
 	"github.com/ghmeier/operator/internal/migration"
 	"github.com/ghmeier/operator/internal/plugin"
 	_ "github.com/ghmeier/operator/plugins/agentplans"
@@ -112,8 +113,10 @@ func main() {
 		if modelErr != nil {
 			fail(modelErr)
 		}
+		output := images.NewLockedOutput(os.Stdout)
+		host.EnableImages(output)
 		stopServingTools := model.ServeTools()
-		_, err = tea.NewProgram(model, tea.WithAltScreen(), tea.WithMouseCellMotion()).Run()
+		_, err = tea.NewProgram(model, tea.WithOutput(output), tea.WithAltScreen(), tea.WithMouseCellMotion()).Run()
 		stopServingTools()
 		model.Shutdown()
 	}

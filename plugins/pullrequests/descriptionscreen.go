@@ -8,6 +8,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/ghmeier/operator/internal/images"
 	"github.com/ghmeier/operator/internal/plugin"
 	"github.com/ghmeier/operator/internal/ui"
 )
@@ -99,12 +100,24 @@ func (screen *descriptionScreen) rows() int {
 
 func (screen *descriptionScreen) show(body string) {
 	screen.body = body
-	screen.descriptionLines = ui.RenderMarkdown(body, screen.width)
+	screen.descriptionLines = screen.board.images.Render(body, screen.width)
 	if len(screen.descriptionLines) == 0 {
 		screen.descriptionLines = []string{ui.DimStyle.Render("No description.")}
 	}
 	screen.renderedWidth = screen.width
 	screen.layOut()
+}
+
+func (screen *descriptionScreen) loadImages(bodies ...string) tea.Cmd {
+	return screen.board.images.Load(bodies, screen.board.provider.Image)
+}
+
+func (screen *descriptionScreen) conversationBodies() []string {
+	bodies := make([]string, len(screen.conversation))
+	for index, entry := range screen.conversation {
+		bodies[index] = entry.Body
+	}
+	return bodies
 }
 
 func (screen *descriptionScreen) showConversation(entries []ConversationEntry, err error) {
@@ -143,7 +156,7 @@ func (screen *descriptionScreen) renderConversation() (lines []string, headers [
 		lines = append(lines, "")
 		headers = append(headers, len(lines))
 		lines = append(lines, screen.entryHeader(index))
-		lines = append(lines, ui.RenderMarkdown(entry.Body, screen.width)...)
+		lines = append(lines, screen.board.images.Render(entry.Body, screen.width)...)
 	}
 	return lines, headers
 }
@@ -283,11 +296,17 @@ func (screen *descriptionScreen) update(message tea.Msg) (plugin.Screen, tea.Cmd
 		}
 		screen.title = message.description.Title
 		screen.show(message.description.Body)
+		return screen, screen.loadImages(message.description.Body)
 	case conversationLoadedMessage:
 		if message.pullRequest.URL != screen.pullRequest.URL || message.load != screen.conversationLoads {
 			return screen, nil
 		}
 		screen.showConversation(message.entries, message.err)
+		return screen, screen.loadImages(screen.conversationBodies()...)
+	case images.LoadedMessage:
+		if !screen.loading {
+			screen.show(screen.body)
+		}
 	case descriptionSavedMessage:
 		if message.pullRequest.URL != screen.pullRequest.URL {
 			return screen, nil
@@ -302,6 +321,7 @@ func (screen *descriptionScreen) update(message tea.Msg) (plugin.Screen, tea.Cmd
 		return screen, tea.Batch(
 			screen.selection.Run(plugin.Effect{Notice: "Description updated", RefreshRow: screen.selection.Row}),
 			screen.loadConversation(),
+			screen.loadImages(message.description.Body),
 		)
 	case commentPostedMessage:
 		if message.url != screen.pullRequest.URL || !message.target.Conversation {

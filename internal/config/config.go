@@ -38,6 +38,11 @@ type MCP struct {
 	Address string
 }
 
+const (
+	ImagesAuto = "auto"
+	ImagesOff  = "off"
+)
+
 var loopbackHosts = []string{"127.0.0.1", "::1", "localhost"}
 
 func IsLoopbackHost(host string) bool {
@@ -49,6 +54,7 @@ type File struct {
 	RefreshInterval time.Duration
 	Editor          Editor
 	MCP             MCP
+	Images          string
 	Directory       string
 
 	sections map[string]map[string]any
@@ -57,6 +63,7 @@ type File struct {
 type rawFile struct {
 	Plugins         []string `toml:"plugins"`
 	RefreshInterval string   `toml:"refresh_interval"`
+	Images          string   `toml:"images"`
 	Editor          struct {
 		Name        string `toml:"name"`
 		Command     any    `toml:"command"`
@@ -251,7 +258,12 @@ func validate(raw rawFile) (*File, error) {
 	if err := validateMCPAddress(raw.MCP.Address); err != nil {
 		return nil, err
 	}
+	images := cmp.Or(raw.Images, ImagesAuto)
+	if images != ImagesAuto && images != ImagesOff {
+		return nil, fmt.Errorf(`images %q must be "auto" or "off"`, raw.Images)
+	}
 	result := &File{
+		Images:          images,
 		MCP:             MCP{Address: raw.MCP.Address},
 		Plugins:         raw.Plugins,
 		RefreshInterval: defaultRefreshInterval,
@@ -286,6 +298,12 @@ plugins = ["pull_requests"]
 
 # How often the board refreshes itself, as a Go duration such as "90s" or "5m", at least "1s".
 refresh_interval = "3m"
+
+# Whether images in descriptions, comments, and documents are drawn inside the text: "auto" draws
+# them in a terminal that supports it (kitty or ghostty, not through tmux or ssh); "off" shows
+# every image as its alt text and address. Only images from GitHub attachments and local
+# documents are ever fetched. Default "auto".
+images = "auto"
 
 # Where operator serves its tools to Claude Code and other agents, on this machine only. Default "", off.
 # The host must be 127.0.0.1, ::1, or localhost, with a port. Add it to Claude Code with:

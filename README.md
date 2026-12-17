@@ -72,6 +72,7 @@ path; it will not overwrite an existing file. The file is found at, in order: th
 ```toml
 plugins = ["pull_requests"]        # the plugins to enable, in order; default ["pull_requests"]
 refresh_interval = "3m"            # a Go duration, at least 1s; default 3m
+images = "auto"                    # "auto" or "off"; default "auto"
 
 [editor]
 name = "VS Code"                   # shown in the help line; default "VS Code"
@@ -146,6 +147,14 @@ Use a socket rather than `allow_remote_control yes` alone: without one, `kitty @
 through the terminal that operator is reading keys from. `--location=vsplit` splits only in kitty's
 Splits layout (`enabled_layouts splits`). Other terminals can use a wrapper script that opens a
 pane and waits for the editor to exit.
+
+Images in pull request descriptions, comments, and agent plan documents are drawn inside the text
+in kitty and ghostty, when `images` is `"auto"` and the terminal can read operator's files, which
+rules out tmux and ssh sessions. In every other terminal, and with `images = "off"`, an image shows
+as its alt text and address. Only GitHub attachments and images beside a plan document are fetched;
+an image hosted anywhere else stays a link, because loading it would tell its owner that the
+description was read. Downloaded images are cached in the user cache directory under `opr/images`
+for 30 days.
 
 A mistake in the file, such as an unknown key or a repository not written as `owner/name`,
 is reported at startup with the file, the table, and the key.

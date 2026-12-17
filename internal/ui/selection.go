@@ -3,10 +3,13 @@ package ui
 import (
 	"strings"
 	"time"
+	"unicode"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 )
+
+const ImagePlaceholder = '\U0010EEEE'
 
 const DoubleClickInterval = 500 * time.Millisecond
 
@@ -90,7 +93,7 @@ func SelectedText(lines []string) string {
 	plain := make([]string, len(lines))
 	shared := -1
 	for index, line := range lines {
-		plain[index] = strings.TrimRight(replaceLeadingCursorGlyph(ansi.Strip(line)), " \t")
+		plain[index] = strings.TrimRight(replaceLeadingCursorGlyph(withoutImagePlaceholders(ansi.Strip(line))), " \t")
 		if plain[index] == "" {
 			continue
 		}
@@ -103,6 +106,25 @@ func SelectedText(lines []string) string {
 		plain[index] = line[min(max(shared, 0), len(line)):]
 	}
 	return strings.Join(plain, "\n")
+}
+
+func withoutImagePlaceholders(plain string) string {
+	if !strings.ContainsRune(plain, ImagePlaceholder) {
+		return plain
+	}
+	var kept strings.Builder
+	afterPlaceholder := false
+	for _, character := range plain {
+		switch {
+		case character == ImagePlaceholder:
+			afterPlaceholder = true
+		case afterPlaceholder && unicode.Is(unicode.Mn, character):
+		default:
+			afterPlaceholder = false
+			kept.WriteRune(character)
+		}
+	}
+	return kept.String()
 }
 
 func replaceLeadingCursorGlyph(plain string) string {

@@ -1,0 +1,129 @@
+package ui
+
+import (
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/text"
+	"golang.org/x/net/html"
+)
+
+type MarkdownImage struct {
+	Start, End int
+	Alt        string
+	Address    string
+	Width      int
+	InTable    bool
+}
+
+const defaultImageAlt = "image"
+
+var (
+	markdownImagePattern = regexp.MustCompile(`!\[([^\]\n]*)\]\(\s*(<[^>\n]*>|[^\s)]*)(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)`)
+	imageTagPattern      = regexp.MustCompile(`(?i)<img\b[^>]*>`)
+)
+
+func MarkdownImages(body string) []MarkdownImage {
+	code := codeRanges(body)
+	var found []MarkdownImage
+	for _, match := range markdownImagePattern.FindAllStringSubmatchIndex(body, -1) {
+		address := strings.TrimSuffix(strings.TrimPrefix(body[match[4]:match[5]], "<"), ">")
+		found = append(found, MarkdownImage{Start: match[0], End: match[1], Alt: body[match[2]:match[3]], Address: address})
+	}
+	for _, match := range imageTagPattern.FindAllStringIndex(body, -1) {
+		if image, ok := imageFromTag(body[match[0]:match[1]]); ok {
+			image.Start, image.End = match[0], match[1]
+			found = append(found, image)
+		}
+	}
+	found = slices.DeleteFunc(found, func(image MarkdownImage) bool {
+		return image.Address == "" || slices.ContainsFunc(code, func(span [2]int) bool { return image.Start >= span[0] && image.Start < span[1] })
+	})
+	slices.SortFunc(found, func(first, second MarkdownImage) int { return first.Start - second.Start })
+	for index := range found {
+		lineStart := strings.LastIndexByte(body[:found[index].Start], '\n') + 1
+		found[index].InTable = strings.HasPrefix(strings.TrimLeft(body[lineStart:found[index].Start], " \t"), "|")
+	}
+	return found
+}
+
+func imageFromTag(tag string) (MarkdownImage, bool) {
+	tokenizer := html.NewTokenizer(strings.NewReader(tag))
+	if kind := tokenizer.Next(); kind != html.StartTagToken && kind != html.SelfClosingTagToken {
+		return MarkdownImage{}, false
+	}
+	var image MarkdownImage
+	for {
+		key, value, more := tokenizer.TagAttr()
+		switch string(key) {
+		case "src":
+			image.Address = strings.TrimSpace(string(value))
+		case "alt":
+			image.Alt = string(value)
+		case "width":
+			if pixels, err := strconv.Atoi(strings.TrimSuffix(strings.TrimSpace(string(value)), "px")); err == nil && pixels > 0 {
+				image.Width = pixels
+			}
+		}
+		if !more {
+			return image, image.Address != ""
+		}
+	}
+}
+
+func codeRanges(body string) [][2]int {
+	source := []byte(body)
+	root := goldmark.DefaultParser().Parse(text.NewReader(source))
+	var spans [][2]int
+	_ = ast.Walk(root, func(node ast.Node, entering bool) (ast.WalkStatus, error) {
+		if !entering {
+			return ast.WalkContinue, nil
+		}
+		switch node.Kind() {
+		case ast.KindFencedCodeBlock, ast.KindCodeBlock:
+			lines := node.Lines()
+			if lines.Len() > 0 {
+				spans = append(spans, [2]int{lines.At(0).Start, lines.At(lines.Len() - 1).Stop})
+			}
+		case ast.KindCodeSpan:
+			if node.ChildCount() > 0 {
+				first, last := node.FirstChild().(*ast.Text), node.LastChild().(*ast.Text)
+				spans = append(spans, [2]int{first.Segment.Start, last.Segment.Stop})
+			}
+		}
+		return ast.WalkContinue, nil
+	})
+	return spans
+}
+
+func withTextImages(body string) string {
+	images := MarkdownImages(body)
+	for index := len(images) - 1; index >= 0; index-- {
+		image := images[index]
+		if !strings.HasPrefix(body[image.Start:], "<") {
+			continue
+		}
+		replacement := textImage(image)
+		if !image.InTable {
+			replacement = "\n\n" + replacement + "\n\n"
+		}
+		body = body[:image.Start] + replacement + body[image.End:]
+	}
+	return body
+}
+
+func textImage(image MarkdownImage) string {
+	alt := strings.Join(strings.Fields(strings.NewReplacer("[", " ", "]", " ").Replace(image.Alt)), " ")
+	if alt == "" {
+		alt = defaultImageAlt
+	}
+	address := image.Address
+	if strings.ContainsAny(address, " ()") {
+		address = "<" + address + ">"
+	}
+	return "![" + alt + "](" + address + ")"
+}
