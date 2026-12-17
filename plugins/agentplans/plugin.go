@@ -42,6 +42,7 @@ func (*agentPlansPlugin) Setup(host *plugin.Host) error {
 		host.AddCheck(check)
 	}
 	host.AddBoard(board(settings))
+	host.AddAction(BoardName, changesAction(host.OpenerFor))
 	host.AddTool(readDocumentTool())
 	if host.Enabled(pullrequests.BoardName) {
 		host.AddColumn(pullrequests.BoardName, settings.pullRequestColumn())

@@ -171,7 +171,7 @@ func (screen *documentScreen) handleKey(key string) (plugin.Screen, tea.Cmd) {
 		return nil, nil
 	case "v":
 		return screen, screen.selection.Run(screen.settings.openInEditor(screen.row))
-	case statusKey, messageKey, watchKey:
+	case statusKey, messageKey, watchKey, changesKey:
 		return screen, screen.selection.RunAction(key)
 	}
 	return screen, nil
@@ -247,7 +247,7 @@ func (screen *documentScreen) Status() string {
 
 func (screen *documentScreen) Help() []string {
 	help := []string{"↑/↓", "scroll", "pgup/pgdn", "page", "v", screen.settings.editor.Name, statusKey, "status"}
-	for _, key := range []string{messageKey, watchKey} {
+	for _, key := range []string{messageKey, watchKey, changesKey} {
 		if label, applies := screen.selection.ActionLabel(key); applies {
 			help = append(help, key, label)
 		}

@@ -126,9 +126,11 @@ func (board *pullRequestBoard) sendComment(selection plugin.Selection, pr PullRe
 			notice := "Failed: " + ui.FirstLine(err) + " · the comment began: " + ui.FirstLineOfText(body)
 			return withBoardEffect(selection, plugin.Effect{Notice: notice}, posted)
 		}
-		return withBoardEffect(selection, plugin.Effect{
-			Notice: "Comment posted on " + target.label(), RefreshRow: selection.Row, After: board.pollTimelineSoon(),
-		}, posted)
+		effect := plugin.Effect{Notice: "Comment posted on " + target.label(), After: board.pollTimelineSoon()}
+		if _, onPullRequestBoard := selection.Row.(Row); onPullRequestBoard {
+			effect.RefreshRow = selection.Row
+		}
+		return withBoardEffect(selection, effect, posted)
 	}
 }
 
@@ -143,6 +145,7 @@ type diffScreen struct {
 	height        int
 	files         []diffFile
 	loading       bool
+	loadError     error
 	refreshing    bool
 	fileCursor    int
 	fileOffset    int
@@ -163,12 +166,23 @@ type diffScreen struct {
 	seenSubmissions  int
 	diffLoad         int
 	commentLoads     int
+
+	partOfChangeSet bool
+	fileList        *fileListSurface
+}
+
+type fileListSurface struct {
+	width func() int
+	lines func(width int) []string
 }
 
 func (board *pullRequestBoard) newDiffScreen(selection plugin.Selection) *diffScreen {
-	pr := pullRequestOf(selection)
+	return board.newDiffScreenFor(pullRequestOf(selection), selection.Data(linesHeader), selection)
+}
+
+func (board *pullRequestBoard) newDiffScreenFor(pr PullRequest, lineCount any, selection plugin.Selection) *diffScreen {
 	screen := &diffScreen{
-		commentOutbox: newCommentOutbox(board, selection), lineCount: selection.Data(linesHeader),
+		commentOutbox: newCommentOutbox(board, pr, selection), lineCount: lineCount,
 		splitDiff: true, width: 120, height: 30, seenSubmissions: board.reviews.submissions(pr.URL),
 	}
 	if diff, cached := board.diffs.lookup(pr); cached {
@@ -268,6 +282,9 @@ func (screen *diffScreen) diffRows() int {
 }
 
 func (screen *diffScreen) fileListWidth() int {
+	if screen.fileList != nil {
+		return screen.fileList.width()
+	}
 	widest := 0
 	for _, file := range screen.files {
 		widest = max(widest, lipgloss.Width(ui.PlainText(file.listSegments(screen.width))))
@@ -475,7 +492,7 @@ func (screen *diffScreen) reply(target CommentTarget, commit string) tea.Cmd {
 
 func (screen *diffScreen) askWhereCommentGoes(target CommentTarget, commit, body string) tea.Cmd {
 	var addToReview func(CommentTarget, string, string) string
-	if target.ReplyTo == 0 {
+	if target.ReplyTo == 0 && !screen.partOfChangeSet {
 		addToReview = screen.addToReview
 	}
 	return screen.askWhere(target, body, commit, addToReview)
@@ -584,13 +601,17 @@ func (screen *diffScreen) update(message tea.Msg) (plugin.Screen, tea.Cmd) {
 			return screen, nil
 		}
 		if message.err != nil {
+			if screen.loading && screen.partOfChangeSet {
+				screen.loading, screen.loadError = false, message.err
+				return screen, nil
+			}
 			if screen.loading {
 				return nil, screen.selection.Run(plugin.Effect{Notice: "Diff failed: " + ui.FirstLine(message.err)})
 			}
 			screen.refreshing = false
 			return screen, screen.say("Diff failed: " + ui.FirstLine(message.err))
 		}
-		screen.loading, screen.refreshing = false, false
+		screen.loading, screen.refreshing, screen.loadError = false, false, nil
 		screen.diffLoad = message.load
 		screen.useHeadCommit(message.diff.headCommit)
 		screen.replaceFiles(message.diff.files)
@@ -698,33 +719,49 @@ func (screen *diffScreen) handleKey(key string) (plugin.Screen, tea.Cmd) {
 }
 
 func (screen *diffScreen) body() []string {
-	if screen.loading {
+	if screen.fileList == nil && screen.loading {
 		return []string{ui.DimStyle.Render("Loading diff…")}
 	}
-	if len(screen.files) == 0 {
+	if screen.fileList == nil && len(screen.files) == 0 {
 		return []string{ui.DimStyle.Render("No changes.")}
 	}
 	listWidth := screen.fileListWidth()
 	diffWidth := screen.diffWidth()
 	rowCount := screen.diffRowCount()
+	list := screen.fileListLines(listWidth)
 	var body []string
 	for row := range screen.diffRows() {
-		left := strings.Repeat(" ", listWidth)
-		if index := screen.fileOffset + row; index < len(screen.files) {
-			segments := screen.files[index].listSegments(listWidth)
-			if index == screen.fileCursor {
-				left = ui.SelectedStyle.Render(ui.Fit(ui.PlainText(segments), listWidth))
-			} else {
-				left = ui.Fit(ui.StyledText(segments), listWidth)
-			}
-		}
 		right := ""
 		if index := screen.diffOffset + row; index < rowCount {
 			right = screen.highlightSelected(index, screen.renderDiffRow(index, diffWidth), diffWidth)
 		}
-		body = append(body, left+screen.diffSeparator(screen.diffOffset+row)+right)
+		body = append(body, list[row]+screen.diffSeparator(screen.diffOffset+row)+right)
 	}
 	return body
+}
+
+func (screen *diffScreen) fileListLines(listWidth int) []string {
+	if screen.fileList != nil {
+		return screen.fileList.lines(listWidth)
+	}
+	lines := make([]string, screen.diffRows())
+	for row := range lines {
+		lines[row] = strings.Repeat(" ", listWidth)
+		if index := screen.fileOffset + row; index < len(screen.files) {
+			segments := screen.files[index].listSegments(listWidth)
+			if index == screen.fileCursor {
+				lines[row] = ui.SelectedStyle.Render(ui.Fit(ui.PlainText(segments), listWidth))
+			} else {
+				lines[row] = ui.Fit(ui.StyledText(segments), listWidth)
+			}
+		}
+	}
+	return lines
+}
+
+func (screen *diffScreen) selectFile(index int) {
+	screen.fileCursor = index
+	screen.diffCursor, screen.diffOffset = 0, 0
 }
 
 func (screen *diffScreen) Status() string {

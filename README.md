@@ -308,10 +308,22 @@ linked to each pull request's branch with `apl link <document> --branch <name>`,
 more documents are linked. `P` on a pull request opens that document over the pull request, and
 `esc` returns to it. With several documents linked it asks which.
 
+When `pull_requests` is on too, `d` on a document with at least one pull request, from the board or
+from the document, opens one diff view with the changes of all of them, so a whole plan can be read
+in one go. The file list has a heading for each pull request, oldest first, with its files beneath
+it; `j` and `k` move over the files and go on from the last file of one pull request to the first of
+the next, and clicking a file or a heading selects it. A file changed by two pull requests is listed
+under both. Every diff loads at once, and one that fails shows its error under its heading while the
+others stay readable. The view has the diff view's keys for moving, `s`, `c`, and `o`, which opens
+the pull request under the cursor in the browser; approving, merging, and checking out stay on the
+pull request board. `c` asks where the comment goes as it does there, except that it cannot be added
+to a review, which is submitted from the pull request board. `esc` closes the view.
+
 When `agent_sessions` is on too, a document that a live agent session has mentioned gets a 🤖 at the
 end of its Status column, and `c` messages that session, from the board or from the document. When
 `operator` is on too, `C` writes the same message and queues it for the operator agent instead, from the
-board or from the document.
+board or from the document. A comment written in the changes view can also be sent to a session working
+on the document.
 
 ## Agent sessions
 

@@ -117,8 +117,12 @@ func (board *pullRequestBoard) showDescription(selection plugin.Selection) plugi
 }
 
 func (board *pullRequestBoard) openInBrowser(selection plugin.Selection) plugin.Effect {
+	return openInBrowser(pullRequestOf(selection))
+}
+
+func openInBrowser(pr PullRequest) plugin.Effect {
 	return plugin.Effect{Command: func() error {
-		return shell.OpenURL(pullRequestOf(selection).URL)
+		return shell.OpenURL(pr.URL)
 	}}
 }
 

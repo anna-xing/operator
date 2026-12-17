@@ -1,6 +1,7 @@
 package agentsessions
 
 import (
+	"cmp"
 	"flag"
 	"slices"
 	"strings"
@@ -10,10 +11,12 @@ import (
 
 	"github.com/ghmeier/operator/internal/plugin"
 	"github.com/ghmeier/operator/internal/plugin/plugintest"
+	"github.com/ghmeier/operator/plugins/agentplans"
 	"github.com/ghmeier/operator/plugins/pullrequests"
 )
 
 type commentProbe struct {
+	board   string
 	comment pullrequests.Comment
 	label   string
 	offered []plugin.ChoiceOption
@@ -24,7 +27,7 @@ func (*commentProbe) Name() string { return "probe" }
 func (*commentProbe) Flags(*flag.FlagSet) {}
 
 func (probe *commentProbe) Setup(host *plugin.Host) error {
-	host.AddAction(pullrequests.BoardName, plugin.Action{Key: "z", Run: func(selection plugin.Selection) plugin.Effect {
+	host.AddAction(cmp.Or(probe.board, pullrequests.BoardName), plugin.Action{Key: "z", Run: func(selection plugin.Selection) plugin.Effect {
 		return plugin.Effect{Screen: &probeScreen{probe: probe, selection: selection}}
 	}})
 	return nil
@@ -160,5 +163,19 @@ func TestEscapingTheSessionChoiceSaysNothingWasSent(t *testing.T) {
 	}
 	if lines := strings.Join(screenLines(model), "\n"); !strings.Contains(lines, "Nothing sent") {
 		t.Fatalf("screen:\n%s", lines)
+	}
+}
+
+func TestOfferedCommentGoesToTheSessionWorkingOnThePlanItWasWrittenFrom(t *testing.T) {
+	fixture := planFixture(t)
+	session := mentioningPlan("storefront-1", fixture.source.Name)
+	provider := &fakeProvider{sessions: []Session{session}}
+	probe := &commentProbe{board: agentplans.BoardName, label: "send to agent session", comment: fixture.commentOn(fixture.signIn, "Please rename this.")}
+	model := fixture.startWith(t, provider, probe)
+
+	plugintest.Press(t, model, "tab", "z", "o")
+
+	if len(provider.sent) != 1 || provider.sent[0].session.ID != session.ID || provider.sent[0].text != probe.comment.Message() {
+		t.Fatalf("sent = %+v", provider.sent)
 	}
 }

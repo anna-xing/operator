@@ -81,7 +81,7 @@ type descriptionScreen struct {
 
 func (board *pullRequestBoard) newDescriptionScreen(selection plugin.Selection) *descriptionScreen {
 	return &descriptionScreen{
-		commentOutbox: newCommentOutbox(board, selection), width: 120, height: 30, loading: true, selected: -1,
+		commentOutbox: newCommentOutbox(board, pullRequestOf(selection), selection), width: 120, height: 30, loading: true, selected: -1,
 	}
 }
 

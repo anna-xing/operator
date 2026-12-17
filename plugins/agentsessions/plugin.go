@@ -71,6 +71,7 @@ func (sessions *agentSessionsPlugin) Setup(host *plugin.Host) error {
 	if host.Enabled(agentplans.BoardName) {
 		host.AddColumn(agentplans.BoardName, planColumn(provider))
 		host.AddAction(agentplans.BoardName, planMessageAction(provider))
+		host.AddAction(agentplans.BoardName, commentAction(provider))
 	}
 	return nil
 }

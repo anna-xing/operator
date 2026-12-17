@@ -26,9 +26,9 @@ type keptComment struct {
 	commit string
 }
 
-func newCommentOutbox(board *pullRequestBoard, selection plugin.Selection) commentOutbox {
+func newCommentOutbox(board *pullRequestBoard, pr PullRequest, selection plugin.Selection) commentOutbox {
 	return commentOutbox{
-		board: board, pullRequest: pullRequestOf(selection), selection: selection, keptComments: map[CommentTarget]keptComment{},
+		board: board, pullRequest: pr, selection: selection, keptComments: map[CommentTarget]keptComment{},
 		handedOff: map[CommentTarget]string{},
 	}
 }

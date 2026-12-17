@@ -489,6 +489,14 @@ screen opens in the tab where the action ran, while its notices, actions, and sc
 in turn belong to the board of the selection. `On` reads the board's rows, so call it only on the
 update loop.
 
+A plugin can also say that it can show a kind of value as a screen, so that another plugin opens
+it without importing it. `host.AddOpener(kind, open)` registers a function that takes the
+`Selection` the screen is opened with and the value, and returns the screen; a second opener for
+the same kind is a setup error. A plugin that has a value to show calls `host.OpenerFor(kind)` when
+its action runs or is offered, not in `Setup`, because plugins are set up in the order the file
+lists them, and offers the action only when it finds an opener. The owning plugin exports the kind
+and the value's type, such as `pullrequests.ChangeSetKind` and `pullrequests.ChangeSet`.
+
 A screen that shows keys for the board's actions should label them from the board's latest
 copy of the selection, because an action it ran may have changed the row. `selection.Latest()`
 returns that copy, found by the row's key, or the selection itself once the board no longer has

@@ -45,8 +45,7 @@ func (screen *diffScreen) pressAt(x, y int) tea.Cmd {
 	screen.drag = nil
 	if x < screen.fileListWidth() {
 		if file := screen.fileOffset + bodyRow; file < len(screen.files) && file != screen.fileCursor {
-			screen.fileCursor = file
-			screen.diffCursor, screen.diffOffset = 0, 0
+			screen.selectFile(file)
 		}
 		return nil
 	}

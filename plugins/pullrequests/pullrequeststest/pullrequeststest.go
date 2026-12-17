@@ -2,6 +2,8 @@ package pullrequeststest
 
 import (
 	"fmt"
+	"slices"
+	"sync"
 	"testing"
 
 	"github.com/ghmeier/operator/plugins/pullrequests"
@@ -10,8 +12,40 @@ import (
 type Provider struct {
 	pullrequests.Provider
 
-	Source pullrequests.Repository
-	Open   []pullrequests.PullRequest
+	Source      pullrequests.Repository
+	Open        []pullrequests.PullRequest
+	Diffs       map[string]string
+	DiffFailure map[string]error
+
+	mutex  sync.Mutex
+	posted []PostedComment
+}
+
+type PostedComment struct {
+	PullRequest pullrequests.PullRequest
+	Target      pullrequests.CommentTarget
+	Body        string
+}
+
+func (provider *Provider) Diff(pullRequest pullrequests.PullRequest) (string, string, error) {
+	return provider.Diffs[pullRequest.URL], pullRequest.HeadCommit, provider.DiffFailure[pullRequest.URL]
+}
+
+func (provider *Provider) Comments(pullrequests.PullRequest) ([]pullrequests.ReviewComment, error) {
+	return nil, nil
+}
+
+func (provider *Provider) PostComment(pullRequest pullrequests.PullRequest, target pullrequests.CommentTarget, body string) error {
+	provider.mutex.Lock()
+	defer provider.mutex.Unlock()
+	provider.posted = append(provider.posted, PostedComment{PullRequest: pullRequest, Target: target, Body: body})
+	return nil
+}
+
+func (provider *Provider) PostedComments() []PostedComment {
+	provider.mutex.Lock()
+	defer provider.mutex.Unlock()
+	return slices.Clone(provider.posted)
 }
 
 func (provider *Provider) Repositories() []pullrequests.Repository {
