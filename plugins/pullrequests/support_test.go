@@ -126,6 +126,7 @@ type fakeProvider struct {
 	departed          map[string]PullRequest
 	pictures          map[string][]byte
 	pictureFetches    map[string]int
+	diffs             map[string]string
 }
 
 func newFakeProvider() *fakeProvider {
@@ -329,6 +330,9 @@ func (fake *fakeProvider) Diff(pr PullRequest) (string, string, error) {
 	commit := fake.diffCommit
 	if commit == "" {
 		commit = pr.HeadCommit
+	}
+	if own, found := fake.diffs[pr.URL]; found {
+		return own, commit, fake.failures["Diff"]
 	}
 	return fake.diff, commit, fake.failures["Diff"]
 }

@@ -29,7 +29,14 @@ type listEntry struct {
 	heading bool
 }
 
+type measuredList struct {
+	width   int
+	version int
+}
+
 type changeSetScreen struct {
+	measured   measuredList
+	widest     int
 	board      *pullRequestBoard
 	title      string
 	selection  plugin.Selection
@@ -112,6 +119,7 @@ func (screen *changeSetScreen) handleKey(message tea.KeyMsg) (plugin.Screen, tea
 }
 
 func (screen *changeSetScreen) forwardToCurrentPart(message tea.Msg) (plugin.Screen, tea.Cmd) {
+	screen.moved = true
 	_, command := screen.currentPart().Update(message)
 	return screen, command
 }
@@ -196,6 +204,22 @@ func headingText(pr PullRequest) string {
 }
 
 func (screen *changeSetScreen) fileListWidth() int {
+	widest := screen.widestListEntry()
+	if len(screen.parts) > 0 && !screen.currentPart().showsSplit() {
+		return min(widest, max(20, screen.width*2/5))
+	}
+	return min(widest, max(20, screen.width/4))
+}
+
+func (screen *changeSetScreen) widestListEntry() int {
+	version := 0
+	for _, part := range screen.parts {
+		version += part.dataVersion
+	}
+	measured := measuredList{width: screen.width, version: version}
+	if screen.measured == measured {
+		return screen.widest
+	}
 	widest := 0
 	for _, part := range screen.parts {
 		widest = max(widest, lipgloss.Width(headingText(part.pullRequest)))
@@ -203,10 +227,8 @@ func (screen *changeSetScreen) fileListWidth() int {
 			widest = max(widest, lipgloss.Width(fileIndent+ui.PlainText(file.listSegments(screen.width-len(fileIndent)))))
 		}
 	}
-	if len(screen.parts) > 0 && !screen.currentPart().showsSplit() {
-		return min(widest, max(20, screen.width*2/5))
-	}
-	return min(widest, max(20, screen.width/4))
+	screen.measured, screen.widest = measured, widest
+	return widest
 }
 
 func (screen *changeSetScreen) fileListLines(width int) []string {

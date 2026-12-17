@@ -298,13 +298,13 @@ func (screen *diffScreen) fileListWidth() int {
 type rowsKey struct {
 	fileCursor    int
 	splitDiff     bool
-	width         int
+	diffWidth     int
 	dataVersion   int
 	reviewVersion int
 }
 
 func (key rowsKey) sameDrawing(other rowsKey) bool {
-	return key.fileCursor == other.fileCursor && key.splitDiff == other.splitDiff && key.width == other.width
+	return key.fileCursor == other.fileCursor && key.splitDiff == other.splitDiff && key.diffWidth == other.diffWidth
 }
 
 func (screen *diffScreen) diffWidth() int {
@@ -316,14 +316,14 @@ func (screen *diffScreen) diffRowCount() int {
 }
 
 func (screen *diffScreen) rebuildRows() {
-	key := rowsKey{screen.fileCursor, screen.showsSplit(), screen.width, screen.dataVersion, screen.board.reviews.currentVersion()}
+	key := rowsKey{screen.fileCursor, screen.showsSplit(), screen.diffWidth(), screen.dataVersion, screen.board.reviews.currentVersion()}
 	if screen.rowsBuilt && key == screen.rowsKey {
 		return
 	}
 	keptLine := -1
-	if screen.rowsBuilt && key.width != screen.rowsKey.width {
+	if screen.rowsBuilt && key.diffWidth != screen.rowsKey.diffWidth {
 		previous := screen.rowsKey
-		previous.width = key.width
+		previous.diffWidth = key.diffWidth
 		if previous == key {
 			keptLine = screen.cursorLine()
 		}
