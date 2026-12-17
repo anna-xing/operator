@@ -15,7 +15,10 @@ import (
 
 var RunEditor = func(path string, finished func(error) tea.Msg) tea.Cmd {
 	editor := strings.Fields(cmp.Or(os.Getenv("VISUAL"), os.Getenv("EDITOR"), "vi"))
-	return tea.ExecProcess(exec.Command(editor[0], append(editor[1:], path)...), finished)
+	command := exec.Command(editor[0], append(editor[1:], path)...)
+	// os/exec gives a command a pipe, not the terminal, unless its output is an *os.File.
+	command.Stdout = os.Stdout
+	return tea.ExecProcess(command, finished)
 }
 
 const writingNotice = "Writing in your editor…"
