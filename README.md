@@ -303,9 +303,10 @@ merge or after the branch is deleted. It shows up to three, newest first, with m
 left out. The rows appear first and the column fills in when GitHub answers; until then, and for a
 document without links, it shows the pull request numbers the document's text mentions. A pull
 request that merged is not asked about again until `opr` restarts.
-When `pull_requests` is on too, its board gets a `Plan` column with the title of the document linked to each pull request's branch with `apl link
-<document> --branch <name>`, and `+N` when more documents are linked. `P` on a pull request opens that document over the pull request,
-and `esc` returns to it. With several documents linked it asks which.
+When `pull_requests` is on too, its board gets a `Plan` column with the title of the document
+linked to each pull request's branch with `apl link <document> --branch <name>`, and `+N` when
+more documents are linked. `P` on a pull request opens that document over the pull request, and
+`esc` returns to it. With several documents linked it asks which.
 
 When `agent_sessions` is on too, a document that a live agent session has mentioned gets a 🤖 at the
 end of its Status column, and `c` messages that session, from the board or from the document. When

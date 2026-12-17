@@ -14,11 +14,14 @@ type openingThroughPantry struct {
 	pantry    Selection
 	nested    *fakeScreen
 	pantryKey string
+
+	effectNotice string
+	actionNotice string
 }
 
 func newOpeningThroughPantry(t *testing.T) *openingThroughPantry {
 	t.Helper()
-	opening := &openingThroughPantry{screen: &fakeScreen{title: "pantry details"}, nested: &fakeScreen{title: "nested"}, pantryKey: "apple-key"}
+	opening := &openingThroughPantry{screen: &fakeScreen{title: "pantry details"}, nested: &fakeScreen{title: "nested"}, pantryKey: "apple-key", effectNotice: "pantry notice", actionNotice: "pantry action ran"}
 	shop := groceryBoard(newRowSource(groceries()...))
 	shop.Actions = []Action{{Key: "x", Run: func(selection Selection) Effect {
 		pantry, found := selection.On("pantry", opening.pantryKey)
@@ -30,12 +33,12 @@ func newOpeningThroughPantry(t *testing.T) *openingThroughPantry {
 	}}}
 	pantry := groceryBoard(newRowSource(groceries()...))
 	pantry.Name, pantry.Title = "pantry", "Pantry"
-	pantry.Actions = []Action{{Key: "a", Run: func(Selection) Effect { return Effect{Notice: "pantry action ran"} }}}
+	pantry.Actions = []Action{{Key: "a", Run: func(Selection) Effect { return Effect{Notice: opening.actionNotice} }}}
 	opening.model = modelFor(t, boardPlugin("shop", shop), boardPlugin("larder", pantry))
 	opening.screen.onKey = func(key string) (Screen, tea.Cmd, bool) {
 		switch key {
 		case "n":
-			return opening.screen, opening.pantry.Run(Effect{Notice: "pantry notice"}), true
+			return opening.screen, opening.pantry.Run(Effect{Notice: opening.effectNotice}), true
 		case "a":
 			return opening.screen, opening.pantry.RunAction("a"), true
 		case "p":
@@ -47,7 +50,20 @@ func newOpeningThroughPantry(t *testing.T) *openingThroughPantry {
 	return opening
 }
 
-func TestScreenOpenedThroughAnotherBoardsSelectionShowsInTheTabItWasOpenedFromAndRunsThatBoardsEffects(t *testing.T) {
+func TestScreenOpenedThroughAnotherBoardsSelectionShowsInTheTabItWasOpenedFrom(t *testing.T) {
+	opening := newOpeningThroughPantry(t)
+	model := opening.model
+	pantryIndex, _ := model.boardIndexOf("pantry")
+
+	if screens := openScreens(model); len(screens) != 1 || screens[0] != opening.screen {
+		t.Fatalf("the screen is not on the tab it was opened from: %v", screens)
+	}
+	if len(model.tabs[model.boards[pantryIndex].tab].screens) != 0 {
+		t.Fatalf("the screen was added to the pantry's own tab")
+	}
+}
+
+func TestScreenOpenedThroughAnotherBoardsSelectionRunsEffectsOnThatBoard(t *testing.T) {
 	opening := newOpeningThroughPantry(t)
 	model := opening.model
 	pantryIndex, _ := model.boardIndexOf("pantry")
@@ -56,13 +72,7 @@ func TestScreenOpenedThroughAnotherBoardsSelectionShowsInTheTabItWasOpenedFromAn
 	noticeOfEffect := model.boards[pantryIndex].notice
 	plugintest.Press(t, model, "a")
 
-	if screens := openScreens(model); len(screens) != 1 || screens[0] != opening.screen {
-		t.Fatalf("the screen is not on the tab it was opened from: %v", screens)
-	}
-	if len(model.tabs[model.boards[pantryIndex].tab].screens) != 0 {
-		t.Fatalf("the screen was added to the pantry's own tab")
-	}
-	if noticeOfEffect != "pantry notice" || model.boards[pantryIndex].notice != "pantry action ran" || model.boards[0].notice != "" {
+	if noticeOfEffect != opening.effectNotice || model.boards[pantryIndex].notice != opening.actionNotice || model.boards[0].notice != "" {
 		t.Fatalf("notices: pantry %q then %q, groceries %q", noticeOfEffect, model.boards[pantryIndex].notice, model.boards[0].notice)
 	}
 }

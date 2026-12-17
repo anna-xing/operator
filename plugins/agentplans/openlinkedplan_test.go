@@ -10,6 +10,7 @@ import (
 func TestPOpensTheLinkedDocumentAndEscapeReturnsToThePullRequest(t *testing.T) {
 	example := newPlanFixture(t)
 	example.first.body = "The linked body text.\n"
+	bodyText := strings.TrimSpace(example.first.body)
 	example.checkout = example.apl.newCheckout(t, example.linked.Repository.Name, example.first)
 	model := example.startedWithPullRequests(t)
 
@@ -17,7 +18,7 @@ func TestPOpensTheLinkedDocumentAndEscapeReturnsToThePullRequest(t *testing.T) {
 	opened := strings.Join(screenLines(model), "\n")
 	plugintest.Press(t, model, "esc")
 
-	if !strings.Contains(opened, example.first.title) || !strings.Contains(opened, "The linked body text.") {
+	if !strings.Contains(opened, example.first.title) || !strings.Contains(opened, bodyText) {
 		t.Fatalf("the document is not shown:\n%s", opened)
 	}
 	if line := lineWith(model, example.linked.Title); line == "" {
