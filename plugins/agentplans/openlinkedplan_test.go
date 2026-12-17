@@ -7,7 +7,7 @@ import (
 	"github.com/ghmeier/operator/internal/plugin/plugintest"
 )
 
-func TestPOpensTheLinkedDocumentAndEscapeReturnsToThePullRequest(t *testing.T) {
+func TestPOpensTheLinkedDocumentOnTheAgentPlansTab(t *testing.T) {
 	example := newPlanFixture(t)
 	example.first.body = "The linked body text.\n"
 	bodyText := strings.TrimSpace(example.first.body)
@@ -21,8 +21,8 @@ func TestPOpensTheLinkedDocumentAndEscapeReturnsToThePullRequest(t *testing.T) {
 	if !strings.Contains(opened, example.first.title) || !strings.Contains(opened, bodyText) {
 		t.Fatalf("the document is not shown:\n%s", opened)
 	}
-	if line := lineWith(model, example.linked.Title); line == "" {
-		t.Fatalf("the pull request board is not back:\n%s", strings.Join(screenLines(model), "\n"))
+	if lineWith(model, example.first.title) == "" || lineWith(model, "Updated") == "" {
+		t.Fatalf("closing the document does not show the agent plans board:\n%s", strings.Join(screenLines(model), "\n"))
 	}
 }
 

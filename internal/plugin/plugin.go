@@ -111,8 +111,7 @@ func (selection Selection) On(boardName, rowKey string) (Selection, bool) {
 }
 
 func (selection Selection) Open(screen Screen) Effect {
-	board := selection.boardIndex
-	return Effect{Screen: screen, screenBoard: &board}
+	return Effect{Screen: screen, openedOn: &selection}
 }
 
 func (selection Selection) current() (Selection, bool) {
@@ -221,7 +220,7 @@ type Effect struct {
 	Screen     Screen
 	Edit       *Edit
 
-	screenBoard *int
+	openedOn *Selection
 }
 
 type Edit struct {

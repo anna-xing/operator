@@ -305,8 +305,8 @@ document without links, it shows the pull request numbers the document's text me
 request that merged is not asked about again until `opr` restarts.
 When `pull_requests` is on too, its board gets a `Plan` column with the title of the document
 linked to each pull request's branch with `apl link <document> --branch <name>`, and `+N` when
-more documents are linked. `P` on a pull request opens that document over the pull request, and
-`esc` returns to it. With several documents linked it asks which.
+more documents are linked. `P` on a pull request goes to the agent plans tab with that document
+open; the pull requests tab stays where it was. With several documents linked it asks which.
 
 When `pull_requests` is on too, `d` on a document with at least one pull request, from the board or
 from the document, opens one diff view with the changes of all of them, so a whole plan can be read

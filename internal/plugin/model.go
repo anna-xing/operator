@@ -880,22 +880,30 @@ func (m *Model) execute(asked question) tea.Cmd {
 			commandFinishedMessage{refresh: effect.Refresh, refreshRow: effect.RefreshRow, after: effect.After, offered: offered}))
 	}
 	if effect.Screen != nil {
-		m.pushScreen(index, effect)
-		commands = append(commands, effect.Screen.Init())
+		commands = append(commands, m.openScreen(index, effect))
 	}
 	return tea.Batch(commands...)
 }
 
-func (m *Model) pushScreen(index int, effect Effect) {
-	tabIndex, belongsTo := m.boards[index].tab, index
-	if effect.screenBoard != nil {
-		belongsTo = *effect.screenBoard
+func (m *Model) openScreen(index int, effect Effect) tea.Cmd {
+	var arrived tea.Cmd
+	if effect.openedOn != nil {
+		index = effect.openedOn.boardIndex
+		arrived = m.goToRow(index, effect.openedOn.Row)
 	}
-	if shown := m.shownScreens(); len(shown) > 0 && shown[len(shown)-1].board == index {
-		tabIndex = m.currentTab()
+	owner := &m.tabs[m.boards[index].tab]
+	owner.screens = append(owner.screens, openScreen{screen: effect.Screen, board: index})
+	return tea.Batch(arrived, effect.Screen.Init())
+}
+
+func (m *Model) goToRow(index int, row Row) tea.Cmd {
+	board := m.boards[index]
+	if position := slices.IndexFunc(board.visible, func(shown Row) bool { return shown.Key() == row.Key() }); position >= 0 {
+		board.cursor = position
 	}
-	owner := &m.tabs[tabIndex]
-	owner.screens = append(owner.screens, openScreen{screen: effect.Screen, board: belongsTo})
+	arrived := m.goToTab(board.tab)
+	m.focus(index)
+	return arrived
 }
 
 func (m *Model) handleAnswerKey(key string) tea.Cmd {
