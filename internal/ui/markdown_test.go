@@ -32,19 +32,23 @@ func TestRenderMarkdownRemovesEscapeCharacters(t *testing.T) {
 func TestRenderMarkdownShowsTheAltTextAndAddressOfAnImageTag(t *testing.T) {
 	const address = "https://github.com/user-attachments/assets/0b0d1f3c"
 	for name, body := range map[string]string{
-		"alone":         "Before\n\n<img width=\"300\" alt=\"the dialog\" src=\"" + address + "\">\n",
-		"in a block":    "<p align=\"center\"><img alt=\"the dialog\" src=\"" + address + "\"></p>\n",
-		"in a table":    "| a | b |\n| - | - |\n| <img alt=\"the dialog\" src=\"" + address + "\"> | x |\n",
-		"without alt":   "<img src=\"" + address + "\">",
-		"in a link":     "[<img alt=\"the dialog\" src=\"" + address + "\">](https://example.test/open)\n",
-		"an image link": "[![the dialog](" + address + ")](https://example.test/open)\n",
-		"in an anchor":  "Open: <a href=\"https://example.test/open\"><img alt=\"the dialog\" src=\"" + address + "\"></a>\n",
-		"self-closing":  "<IMG SRC=\"" + address + "\" alt=\"the dialog\" />",
+		"alone":             "Before\n\n<img width=\"300\" alt=\"the dialog\" src=\"" + address + "\">\n",
+		"in a block":        "<p align=\"center\"><img alt=\"the dialog\" src=\"" + address + "\"></p>\n",
+		"in a table":        "| a | b |\n| - | - |\n| <img alt=\"the dialog\" src=\"" + address + "\"> | x |\n",
+		"without alt":       "<img src=\"" + address + "\">",
+		"in a link":         "[<img alt=\"the dialog\" src=\"" + address + "\">](https://example.test/open)\n",
+		"an image link":     "[![the dialog](" + address + ")](https://example.test/open)\n",
+		"in a block anchor": "<p align=\"center\"><a href=\"https://example.test/open\"><img alt=\"the dialog\" src=\"" + address + "\"></a></p>\n",
+		"in an anchor":      "Open: <a href=\"https://example.test/open\"><img alt=\"the dialog\" src=\"" + address + "\"></a>\n",
+		"self-closing":      "<IMG SRC=\"" + address + "\" alt=\"the dialog\" />",
 	} {
 		rendered := ansi.Strip(strings.Join(RenderMarkdown(body, 120), "\n"))
 
 		if !strings.Contains(rendered, address) {
 			t.Errorf("%s: the address is missing:\n%s", name, rendered)
+		}
+		if strings.Contains(rendered, "![") {
+			t.Errorf("%s: the image was left as unrendered markdown:\n%s", name, rendered)
 		}
 		expectedAlt := "the dialog"
 		if name == "without alt" {
@@ -93,9 +97,8 @@ func TestRenderMarkdownKeepsAnImageInsideALinkInlineAndTheLinkReadable(t *testin
 		link  = "https://example.test/open"
 	)
 	for name, body := range map[string]string{
-		"tag in a link":    "[<img alt=\"Open in X\" src=\"" + image + "\">](" + link + ")",
-		"image in a link":  "[![Open in X](" + image + ")](" + link + ")",
-		"tag in an anchor": "<a href=\"" + link + "\"><img alt=\"Open in X\" src=\"" + image + "\"></a>",
+		"tag in a link":   "[<img alt=\"Open in X\" src=\"" + image + "\">](" + link + ")",
+		"image in a link": "[![Open in X](" + image + ")](" + link + ")",
 	} {
 		rendered := RenderMarkdown(body, 200)
 
@@ -103,7 +106,7 @@ func TestRenderMarkdownKeepsAnImageInsideALinkInlineAndTheLinkReadable(t *testin
 		if len(rendered) != 1 || !strings.Contains(plain, "Open in X") || !strings.Contains(plain, image) {
 			t.Errorf("%s: rendered = %q", name, rendered)
 		}
-		if name != "tag in an anchor" && !strings.Contains(plain, link) {
+		if !strings.Contains(plain, link) {
 			t.Errorf("%s: the link address is missing: %q", name, plain)
 		}
 	}
@@ -119,7 +122,7 @@ func TestMarkdownImagesMarksImagesInsideLinksAndTablesAsInline(t *testing.T) {
 		}
 	}
 
-	if strings.Join(inline, " ") != "b.png c.png d.png e.png" {
+	if strings.Join(inline, " ") != "b.png c.png e.png" {
 		t.Fatalf("inline images = %v", inline)
 	}
 }

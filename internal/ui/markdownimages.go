@@ -26,7 +26,6 @@ var (
 	markdownImagePattern = regexp.MustCompile(`!\[([^\]\n]*)\]\(\s*(<[^>\n]*>|[^\s)]*)(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)`)
 	imageTagPattern      = regexp.MustCompile(`(?i)<img\b[^>]*>`)
 	linkTextPattern      = regexp.MustCompile(`\[((?:[^\[\]\n]|!\[[^\]\n]*\]\([^)\n]*\))*)\]\([^)\n]*\)`)
-	anchorPattern        = regexp.MustCompile(`(?is)<a\b[^>]*>.*?</a>`)
 )
 
 func MarkdownImages(body string) []MarkdownImage {
@@ -60,9 +59,6 @@ func linkedRanges(body string) [][2]int {
 	var spans [][2]int
 	for _, match := range linkTextPattern.FindAllStringSubmatchIndex(body, -1) {
 		spans = append(spans, [2]int{match[2], match[3]})
-	}
-	for _, match := range anchorPattern.FindAllStringIndex(body, -1) {
-		spans = append(spans, [2]int{match[0], match[1]})
 	}
 	return spans
 }
