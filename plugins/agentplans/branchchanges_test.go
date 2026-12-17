@@ -3,6 +3,7 @@ package agentplans
 import (
 	"flag"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 
@@ -77,7 +78,15 @@ func TestChangesViewListsABranchWithoutAPullRequestAfterThePullRequestsWithItsFi
 
 	assertShownInOrder(t, model, fmt.Sprintf("#%d %s", plan.linked.Number, plan.linked.Title), "sign_in.py",
 		"feature/local", "no pull request", "local.py")
+}
+
+func TestChangesViewShowsTheDiffOfABranchWithoutAPullRequestAndItsPosition(t *testing.T) {
+	plan := newBranchPlan(t, true, "feature/local")
+	plan.repository.branchWithCommit("feature/local", "local.py", "from the branch")
+	model := plan.opened(t)
+
 	plugintest.Press(t, model, "j")
+
 	if shown := shownText(model); !strings.Contains(shown, "from the branch") || !strings.Contains(shown, "part 2 of 2") {
 		t.Fatalf("the view does not show the branch's diff and its position:\n%s", shown)
 	}
@@ -123,7 +132,10 @@ func TestTwoBranchesThatChangeTheSameFileEachShowTheirOwnDiff(t *testing.T) {
 	}
 }
 
-type sessionStandIn struct{ received *[]string }
+type sessionStandIn struct {
+	received []string
+	ended    bool
+}
 
 func (*sessionStandIn) Name() string { return "session-stand-in" }
 
@@ -132,19 +144,20 @@ func (*sessionStandIn) Flags(*flag.FlagSet) {}
 func (stand *sessionStandIn) Setup(host *plugin.Host) error {
 	host.AddAction(BoardName, plugin.Action{
 		Key: "w", Takes: pullrequests.CommentKind, Label: "send to session",
+		Applies: func(plugin.Selection) bool { return !stand.ended },
 		Run: func(selection plugin.Selection) plugin.Effect {
-			*stand.received = append(*stand.received, selection.Value.(pullrequests.Comment).Message())
+			stand.received = append(stand.received, selection.Value.(pullrequests.Comment).Message())
 			return plugin.Effect{Notice: "handed over"}
 		},
 	})
 	return nil
 }
 
-func (plan branchPlan) openedWithSession(t *testing.T, received *[]string) *plugin.Model {
+func (plan branchPlan) openedWithSession(t *testing.T, stand *sessionStandIn) *plugin.Model {
 	t.Helper()
 	topLevel := fmt.Sprintf("plugins = [%q, %q, \"session-stand-in\"]\n[pull_requests]\nprovider = %q\n",
 		pullrequests.BoardName, pluginName, pullrequeststest.Register(t, plan.provider))
-	model := hostWithConfiguration(t, topLevel, append(plugin.Registered(), &sessionStandIn{received: received}), []string{plan.checkout}).Model()
+	model := hostWithConfiguration(t, topLevel, append(plugin.Registered(), stand), []string{plan.checkout}).Model()
 	plugintest.Start(t, model)
 	plugintest.Resize(t, model, 200, 30)
 	plugintest.Press(t, model, "tab", "d")
@@ -155,11 +168,12 @@ func TestCommentOnABranchFileIsHandedToASessionAndNeverPosted(t *testing.T) {
 	plan := newBranchPlan(t, false, "feature/local")
 	tip := plan.repository.branchWithCommit("feature/local", "local.py", "from the branch")
 	writesComment(t, "Rename this.")
-	var received []string
-	model := plan.openedWithSession(t, &received)
+	stand := &sessionStandIn{}
+	model := plan.openedWithSession(t, stand)
 
 	plugintest.Press(t, model, "c", "w")
 
+	received := stand.received
 	if len(received) != 1 || !strings.Contains(received[0], "feature/local") || !strings.Contains(received[0], "local.py") || !strings.Contains(received[0], "Commit: "+tip) || !strings.HasSuffix(received[0], "Rename this.") {
 		t.Fatalf("handed over = %q", received)
 	}
@@ -184,5 +198,32 @@ func TestCommentOnABranchFileWithoutASessionSaysSoAndDoesNotOpenTheEditor(t *tes
 
 	if !strings.Contains(shownText(model), "No agent session is working on this plan") || editorOpened || len(plan.provider.PostedComments()) != 0 {
 		t.Fatalf("editor opened = %t, posted = %+v:\n%s", editorOpened, plan.provider.PostedComments(), shownText(model))
+	}
+}
+
+func TestCommentOnABranchFileIsKeptWhenTheSessionEndsWhileItIsBeingWritten(t *testing.T) {
+	plan := newBranchPlan(t, false, "feature/local")
+	plan.repository.branchWithCommit("feature/local", "local.py", "from the branch")
+	stand := &sessionStandIn{}
+	model := plan.openedWithSession(t, stand)
+	var opened []string
+	original := plugin.RunEditor
+	t.Cleanup(func() { plugin.RunEditor = original })
+	plugin.RunEditor = func(path string, finished func(error) tea.Msg) tea.Cmd {
+		return func() tea.Msg {
+			previous, _ := os.ReadFile(path)
+			opened = append(opened, string(previous))
+			os.WriteFile(path, []byte("Rename this."), 0o600)
+			stand.ended = true
+			return finished(nil)
+		}
+	}
+	plugintest.Press(t, model, "c")
+	stand.ended = false
+
+	plugintest.Press(t, model, "c")
+
+	if len(opened) != 2 || !strings.Contains(opened[1], "Rename this.") {
+		t.Fatalf("the editor opened with %q", opened)
 	}
 }

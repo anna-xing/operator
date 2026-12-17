@@ -61,13 +61,13 @@ func (outbox *commentOutbox) pullRequestAt(commit string) PullRequest {
 func (outbox *commentOutbox) askWhere(target CommentTarget, body string, commit string, addToReview func(CommentTarget, string, string) string) tea.Cmd {
 	offered := outbox.selection.Offers(CommentKind)
 	onBranch := outbox.pullRequest.isBranchOnly()
-	switch {
-	case onBranch && len(offered) == 0:
-		return outbox.say(noSessionForBranchComment)
-	case !onBranch && addToReview == nil && len(offered) == 0:
+	if !onBranch && addToReview == nil && len(offered) == 0 {
 		return outbox.postComment(target, commit, body)
 	}
 	outbox.keptComments[target] = keptComment{body: body, commit: commit}
+	if onBranch && len(offered) == 0 {
+		return outbox.say(noSessionForBranchComment)
+	}
 	var options []plugin.ChoiceOption
 	if !onBranch {
 		options = append(options, plugin.ChoiceOption{Key: "p", Label: postCommentOption})

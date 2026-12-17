@@ -18,35 +18,19 @@ func readBranchHistory(directory string, links []Link) (branchHistory, bool) {
 	if err != nil {
 		return branchHistory{}, false
 	}
-	tipTimes := map[string]int64{}
-	if output, err := git(directory, "for-each-ref", "--format=%(refname)%00%(committerdate:unix)", "refs/heads", "refs/remotes/origin"); err == nil {
-		for _, line := range nonEmptyLines(output) {
-			name, seconds, _ := strings.Cut(line, "\x00")
-			if parsed, err := strconv.ParseInt(seconds, 10, 64); err == nil {
-				tipTimes[name] = parsed
-			}
-		}
-	} else {
+	tipTimes, err := timesByKey(directory, "\x00", "for-each-ref", "--format=%(refname)%00%(committerdate:unix)", "refs/heads", "refs/remotes/origin")
+	if err != nil {
 		return branchHistory{}, false
 	}
-
 	var commits []string
 	for _, link := range links {
 		if link.Commit != "" && !slices.Contains(commits, link.Commit) {
 			commits = append(commits, link.Commit)
 		}
 	}
-	commitTimes := map[string]int64{}
+	var commitTimes map[string]int64
 	if len(commits) > 0 {
-		arguments := append([]string{"log", "--no-walk=unsorted", "--ignore-missing", "--format=%H %ct"}, commits...)
-		if output, err := git(directory, append(arguments, "--")...); err == nil {
-			for _, line := range nonEmptyLines(output) {
-				hash, seconds, _ := strings.Cut(line, " ")
-				if parsed, err := strconv.ParseInt(seconds, 10, 64); err == nil {
-					commitTimes[hash] = parsed
-				}
-			}
-		}
+		commitTimes, _ = timesByKey(directory, " ", append([]string{"log", "--no-walk=unsorted", "--ignore-missing", "--format=%H %ct"}, append(commits, "--")...)...)
 	}
 
 	history := branchHistory{defaultBranch: defaultBranch, lastCommit: map[Link]int64{}}
@@ -55,16 +39,26 @@ func readBranchHistory(directory string, links []Link) (branchHistory, bool) {
 			history.lastCommit[link] = seconds
 		} else if seconds, known := tipTimes["refs/remotes/origin/"+link.Branch]; known {
 			history.lastCommit[link] = seconds
-		} else if link.Commit != "" {
-			for hash, seconds := range commitTimes {
-				if strings.HasPrefix(hash, link.Commit) {
-					history.lastCommit[link] = seconds
-					break
-				}
-			}
+		} else if seconds, known := commitTimes[link.Commit]; known {
+			history.lastCommit[link] = seconds
 		}
 	}
 	return history, true
+}
+
+func timesByKey(directory, separator string, arguments ...string) (map[string]int64, error) {
+	output, err := git(directory, arguments...)
+	if err != nil {
+		return nil, err
+	}
+	times := map[string]int64{}
+	for _, line := range nonEmptyLines(output) {
+		key, seconds, _ := strings.Cut(line, separator)
+		if parsed, err := strconv.ParseInt(seconds, 10, 64); err == nil {
+			times[key] = parsed
+		}
+	}
+	return times, nil
 }
 
 func linkedBranchesWithoutPullRequest(doc Doc, pullRequests []pullrequests.PullRequest, history branchHistory, readable bool) []Link {

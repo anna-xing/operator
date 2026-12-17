@@ -50,18 +50,17 @@ type measuredList struct {
 }
 
 type changeSetScreen struct {
-	measured    measuredList
-	widest      int
-	board       *pullRequestBoard
-	title       string
-	selection   plugin.Selection
-	parts       []*diffScreen
-	hasBranches bool
-	current     int
-	moved       bool
-	width       int
-	height      int
-	listOffset  int
+	measured   measuredList
+	widest     int
+	board      *pullRequestBoard
+	title      string
+	selection  plugin.Selection
+	parts      []*diffScreen
+	current    int
+	moved      bool
+	width      int
+	height     int
+	listOffset int
 }
 
 func (board *pullRequestBoard) openChangeSet(selection plugin.Selection, value any) plugin.Screen {
@@ -77,7 +76,6 @@ func (board *pullRequestBoard) openChangeSet(selection plugin.Selection, value a
 		part := board.newBranchScreen(branch, selection)
 		part.sharedList = sharedList
 		screen.parts = append(screen.parts, part)
-		screen.hasBranches = true
 	}
 	return screen
 }
@@ -133,7 +131,7 @@ func (screen *changeSetScreen) handleKey(message tea.KeyMsg) (plugin.Screen, tea
 	case key == "k":
 		screen.moveFile(-1)
 	case key == "o":
-		if screen.currentPart().branch != nil {
+		if screen.currentPart().pullRequest.isBranchOnly() {
 			return screen, nil
 		}
 		return screen, screen.selection.Run(openInBrowser(screen.currentPart().pullRequest))
@@ -230,15 +228,15 @@ func (screen *changeSetScreen) pressList(index int) {
 const branchWithoutPullRequest = "no pull request"
 
 func (screen *diffScreen) headingText() string {
-	if screen.branch != nil {
-		return screen.branch.Branch + "  " + branchWithoutPullRequest
+	if screen.pullRequest.isBranchOnly() {
+		return screen.pullRequest.HeadBranch + "  " + branchWithoutPullRequest
 	}
 	return fmt.Sprintf("#%d %s", screen.pullRequest.Number, screen.pullRequest.Title)
 }
 
 func (screen *diffScreen) renderedHeading() string {
-	if screen.branch != nil {
-		return ui.BoldStyle.Render(screen.branch.Branch) + "  " + ui.DimStyle.Render(branchWithoutPullRequest)
+	if screen.pullRequest.isBranchOnly() {
+		return ui.BoldStyle.Render(screen.pullRequest.HeadBranch) + "  " + ui.DimStyle.Render(branchWithoutPullRequest)
 	}
 	style := ui.BoldStyle
 	if screen.pullRequest.Merged {
@@ -339,7 +337,7 @@ func (screen *changeSetScreen) Status() string {
 	}
 	position := slices.Index(files, screen.cursorEntry())
 	noun := "pull request"
-	if screen.hasBranches {
+	if slices.ContainsFunc(screen.parts, func(part *diffScreen) bool { return part.pullRequest.isBranchOnly() }) {
 		noun = "part"
 	}
 	return fmt.Sprintf("file %d of %d · %s %d of %d", position+1, len(files), noun, screen.current+1, len(screen.parts))
@@ -350,7 +348,7 @@ func (screen *changeSetScreen) Help() []string {
 		return []string{"↑/↓", "line", "j/k", "file", "pgup/pgdn", "page"}
 	}
 	help := screen.currentPart().navigationHelp()
-	if screen.currentPart().branch != nil {
+	if screen.currentPart().pullRequest.isBranchOnly() {
 		return help
 	}
 	return append(help, "o", "open")

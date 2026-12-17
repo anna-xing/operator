@@ -102,15 +102,15 @@ type TimelineItem struct {
 	Time        time.Time
 }
 
-func (pr PullRequest) isBranchOnly() bool {
-	return pr.URL == "" && pr.HeadBranch != ""
+func (pullRequest PullRequest) isBranchOnly() bool {
+	return pullRequest.URL == "" && pullRequest.HeadBranch != ""
 }
 
-func (pr PullRequest) partIdentity() string {
-	if pr.isBranchOnly() {
-		return pr.Repository.FullName() + " branch " + pr.HeadBranch
+func (pullRequest PullRequest) partIdentity() string {
+	if pullRequest.isBranchOnly() {
+		return pullRequest.Repository.FullName() + " branch " + pullRequest.HeadBranch
 	}
-	return pr.URL
+	return pullRequest.URL
 }
 
 func (pr PullRequest) Label() string {

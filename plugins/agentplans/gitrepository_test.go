@@ -68,11 +68,3 @@ func (repository *gitRepository) branchWithCommit(name, path, content string) st
 	repository.run("switch", "--quiet", "main")
 	return commit
 }
-
-func (repository *gitRepository) commitOnBranch(name, path, content string) string {
-	repository.t.Helper()
-	repository.run("switch", "--quiet", name)
-	commit := repository.commit(path, content)
-	repository.run("switch", "--quiet", "main")
-	return commit
-}

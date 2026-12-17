@@ -111,10 +111,10 @@ func (board *pullRequestBoard) loadDiff(pr PullRequest, load int) tea.Cmd {
 	}
 }
 
-func (board *pullRequestBoard) loadBranchDiff(pr PullRequest, branch BranchChanges, load int) tea.Cmd {
+func (board *pullRequestBoard) loadBranchDiff(pullRequest PullRequest, readDiff func() (string, string, error), load int) tea.Cmd {
 	return func() tea.Msg {
-		text, endCommit, err := branch.Diff()
-		return diffLoadedMessage{pullRequest: pr, load: load, diff: loadedDiff{files: parseDiff(text), headCommit: endCommit}, err: err}
+		text, endCommit, err := readDiff()
+		return diffLoadedMessage{pullRequest: pullRequest, load: load, diff: loadedDiff{files: parseDiff(text), headCommit: endCommit}, err: err}
 	}
 }
 
@@ -175,7 +175,7 @@ type diffScreen struct {
 	commentLoads     int
 
 	sharedList *fileListSurface
-	branch     *BranchChanges
+	branchDiff func() (text, endCommit string, err error)
 }
 
 type fileListSurface struct {
@@ -204,16 +204,16 @@ func (board *pullRequestBoard) newDiffScreenFor(pr PullRequest, lineCount any, s
 }
 
 func (board *pullRequestBoard) newBranchScreen(branch BranchChanges, selection plugin.Selection) *diffScreen {
-	pr := PullRequest{Repository: branch.Repository, Title: branch.Branch, HeadBranch: branch.Branch}
+	pullRequest := PullRequest{Repository: branch.Repository, Title: branch.Branch, HeadBranch: branch.Branch}
 	return &diffScreen{
-		commentOutbox: newCommentOutbox(board, pr, selection), branch: &branch,
+		commentOutbox: newCommentOutbox(board, pullRequest, selection), branchDiff: branch.Diff,
 		splitDiff: true, width: 120, height: 30, loading: true,
 	}
 }
 
 func (screen *diffScreen) partLabel() string {
-	if screen.branch != nil {
-		return screen.branch.Repository.Name + " " + screen.branch.Branch
+	if screen.pullRequest.isBranchOnly() {
+		return screen.pullRequest.Repository.Name + " " + screen.pullRequest.HeadBranch
 	}
 	return screen.pullRequest.Label() + "  " + screen.pullRequest.Title
 }
@@ -231,8 +231,8 @@ func (screen *diffScreen) loadComments() tea.Cmd {
 
 func (screen *diffScreen) Init() tea.Cmd {
 	screen.diffLoad = screen.board.diffs.nextLoad()
-	if screen.branch != nil {
-		return screen.board.loadBranchDiff(screen.pullRequest, *screen.branch, screen.diffLoad)
+	if screen.pullRequest.isBranchOnly() {
+		return screen.board.loadBranchDiff(screen.pullRequest, screen.branchDiff, screen.diffLoad)
 	}
 	return tea.Batch(screen.board.loadDiff(screen.pullRequest, screen.diffLoad), screen.loadComments())
 }
@@ -482,7 +482,7 @@ func (screen *diffScreen) comment() tea.Cmd {
 	switch {
 	case !isCodeLine:
 		return screen.say("Move to a code line to comment on it.")
-	case screen.branch != nil && len(screen.selection.Offers(CommentKind)) == 0:
+	case screen.pullRequest.isBranchOnly() && len(screen.selection.Offers(CommentKind)) == 0:
 		return screen.say(noSessionForBranchComment)
 	case target.ReplyTo != 0:
 		return screen.reply(target, commit)
@@ -649,7 +649,7 @@ func (screen *diffScreen) update(message tea.Msg) (plugin.Screen, tea.Cmd) {
 		screen.useHeadCommit(message.diff.headCommit)
 		screen.replaceFiles(message.diff.files)
 	case commentPostedMessage:
-		if message.url != screen.pullRequest.partIdentity() || message.target.Conversation {
+		if message.url != screen.pullRequest.URL || message.target.Conversation {
 			return screen, nil
 		}
 		if screen.finishPost(message) {
@@ -657,7 +657,7 @@ func (screen *diffScreen) update(message tea.Msg) (plugin.Screen, tea.Cmd) {
 		}
 		return screen, screen.loadComments()
 	case commentsLoadedMessage:
-		if message.url != screen.pullRequest.partIdentity() || message.load != screen.commentLoads {
+		if message.url != screen.pullRequest.URL || message.load != screen.commentLoads {
 			return screen, nil
 		}
 		if message.err != nil {

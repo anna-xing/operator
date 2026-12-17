@@ -135,6 +135,9 @@ func installFakeApl(t *testing.T, missing bool) *fakeApl {
 	original := shell.RunIn
 	t.Cleanup(func() { shell.RunIn = original })
 	shell.RunIn = func(directory string, arguments ...string) ([]byte, error) {
+		if !missing && arguments[0] == "git" && filepath.Base(directory) != ".apl" {
+			return original(directory, arguments...)
+		}
 		apl.mutex.Lock()
 		defer apl.mutex.Unlock()
 		apl.calls = append(apl.calls, call{directory: directory, arguments: arguments})
@@ -142,10 +145,6 @@ func installFakeApl(t *testing.T, missing bool) *fakeApl {
 			return nil, fmt.Errorf("start apl: %w", exec.ErrNotFound)
 		}
 		switch {
-		case arguments[0] == "git" && filepath.Base(directory) != ".apl":
-			apl.mutex.Unlock()
-			defer apl.mutex.Lock()
-			return original(directory, arguments...)
 		case arguments[0] == "git":
 			return []byte(apl.gitLog), apl.gitError
 		case len(arguments) > 1 && arguments[1] == "types":

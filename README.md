@@ -319,17 +319,13 @@ the pull request under the cursor in the browser; approving, merging, and checki
 pull request board. `c` asks where the comment goes as it does there, except that it cannot be added
 to a review, which is submitted from the pull request board. `esc` closes the view.
 
-The view also shows the branches linked to the document that never had a pull request, after the
-pull requests, each headed by its name and `no pull request`, oldest last commit first. They are read
-from the local checkout with `git`, so nothing is fetched. The default branch (the one
-`origin/HEAD` names, otherwise `main` or `master`) is left out, and so is a branch whose pull request
-was found. A branch that is not merged shows its changes since it left the default branch. A branch
-that was merged with a merge commit shows what that merge brought in. A branch that was
-fast-forwarded into the default branch can be shown only on the machine that did it, and only while
-`git` still keeps the default branch's reflog (90 days by default); after that, or on another
-machine, its heading says that `git` no longer knows where it started. A comment on a branch's file
-can only be sent to an agent session, because there is no pull request to post it to, and `o` does
-nothing there. The status line then counts parts instead of pull requests.
+The view also shows, after the pull requests, the linked branches that never had a pull request. Each
+is headed by its name and `no pull request`, and the one with the oldest last commit comes first. They
+are read from the local checkout with `git`, and the default branch is left out. A branch that was
+merged shows what the merge brought in. A branch that was fast-forwarded into the default branch
+shows its changes only on the machine that merged it, and only while `git` still keeps the default
+branch's reflog; elsewhere its heading says that `git` no longer knows where it started. `c` on such a
+file can only message an agent session, and `o` does nothing there.
 
 When `agent_sessions` is on too, a document that a live agent session has mentioned gets a 🤖 at the
 end of its Status column, and `c` messages that session, from the board or from the document. When

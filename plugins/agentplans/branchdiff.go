@@ -115,9 +115,6 @@ func isContainedIn(directory, commit string, refs ...string) bool {
 }
 
 func fastForwardRange(directory, defaultBranch, branch string) (start, end string, found bool) {
-	if !gitSucceeds(directory, "rev-parse", "--verify", "--quiet", "refs/heads/"+defaultBranch) {
-		return "", "", false
-	}
 	output, err := git(directory, "reflog", "show", "--format=%H%x00%gs", "refs/heads/"+defaultBranch, "--")
 	if err != nil {
 		return "", "", false
