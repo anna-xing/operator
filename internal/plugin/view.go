@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ghmeier/operator/internal/ui"
@@ -144,7 +143,7 @@ func (m *Model) tabHelp() []string {
 }
 
 func (m *Model) View() string {
-	if open := m.tabs[m.currentTab()].screens; len(open) > 0 {
+	if open := m.shownScreens(); len(open) > 0 {
 		return m.viewOpenScreen(open[len(open)-1])
 	}
 	lines := m.aboveLines(m.currentTab())
@@ -208,16 +207,13 @@ func fitLines(text string, width, height int) []string {
 
 func (m *Model) viewOpenScreen(open openScreen) string {
 	lines := m.tabBarLines()
-	available := m.height - len(lines)
+	below := m.bottomLines(m.screenStatusLine(m.boards[open.board], open.screen), m.screenHelp(open.screen))
 	if m.menuOpen() {
-		menu := m.menuView()
-		height := max(available-lipgloss.Height(menu), 1)
-		return strings.Join(append(append(lines, fitLines(open.screen.View(m.width, height), m.width, height)...), menu), "\n")
+		below = strings.Split(m.menuView(), "\n")
 	}
-	height := max(available-linesBelowPanes, 1)
+	height := max(m.height-len(lines)-len(below), 1)
 	lines = append(lines, fitLines(open.screen.View(m.width, height), m.width, height)...)
-	lines = append(lines, m.bottomLines(m.screenStatusLine(m.boards[open.board], open.screen), m.screenHelp(open.screen))...)
-	return strings.Join(lines, "\n")
+	return strings.Join(append(lines, below...), "\n")
 }
 
 const maxNumberedOptions = 9

@@ -202,8 +202,12 @@ func (m *Model) switchTab(step int) tea.Cmd {
 	return m.goToTab((m.currentTab() + step + len(m.tabs)) % len(m.tabs))
 }
 
+func (m *Model) shownScreens() []openScreen {
+	return m.tabs[m.currentTab()].screens
+}
+
 func (m *Model) visibleScreen() Screen {
-	if open := m.tabs[m.currentTab()].screens; len(open) > 0 {
+	if open := m.shownScreens(); len(open) > 0 {
 		return open[len(open)-1].screen
 	}
 	return m.current().screen
@@ -541,11 +545,12 @@ func (m *Model) update(message tea.Msg) tea.Cmd {
 	case refreshBoardMessage:
 		return m.requestLoad(message.board)
 	case tea.MouseMsg:
-		if len(m.tabs[m.currentTab()].screens) > 0 {
-			if m.asking() || message.Y < len(m.tabBarLines()) {
+		if len(m.shownScreens()) > 0 {
+			tabBarHeight := len(m.tabBarLines())
+			if m.asking() || message.Y < tabBarHeight {
 				return nil
 			}
-			message.Y -= len(m.tabBarLines())
+			message.Y -= tabBarHeight
 			return m.updateTopScreen(message)
 		}
 		return m.handleMouse(message)
@@ -557,7 +562,7 @@ func (m *Model) update(message tea.Msg) tea.Cmd {
 		if command, taken := m.handleTabKey(message); taken {
 			return command
 		}
-		if len(m.tabs[m.currentTab()].screens) > 0 {
+		if len(m.shownScreens()) > 0 {
 			if m.asking() {
 				return m.handleAnswerKey(message.String())
 			}
@@ -578,7 +583,7 @@ func (m *Model) dismissNotice() {
 		return
 	}
 	index := m.active
-	if open := m.tabs[m.currentTab()].screens; len(open) > 0 {
+	if open := m.shownScreens(); len(open) > 0 {
 		index = open[len(open)-1].board
 	}
 	m.boards[index].clearNotice()
