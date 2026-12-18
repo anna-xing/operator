@@ -1,11 +1,12 @@
 package pullrequests
 
 type Row struct {
-	PullRequest     PullRequest
-	Viewer          string
-	TeamMembers     []string
-	Checkout        string
-	AgentsMayChange bool
+	PullRequest      PullRequest
+	Viewer           string
+	TeamMembers      []string
+	RepositoryLabels []string
+	Checkout         string
+	AgentsMayChange  bool
 }
 
 func (row Row) Key() string {

@@ -26,6 +26,7 @@ func (board *pullRequestBoard) actions() []plugin.Action {
 		actions = append(actions, plugin.Action{Key: "t", LabelFor: board.requestReviewLabel, Run: board.chooseReviewer})
 	}
 	return append(actions,
+		plugin.Action{Key: "L", LabelFor: board.labelActionLabel, Run: board.chooseLabel},
 		plugin.Action{Key: "m", Label: "merge", Run: board.chooseMerge},
 		plugin.Action{Key: "a", LabelFor: board.reviewLabel, Run: board.review},
 	)
@@ -72,7 +73,7 @@ func (board *pullRequestBoard) reviewLabel(row plugin.Row) string {
 	return fmt.Sprintf("review (%d pending)", pending)
 }
 
-var screenActionKeys = []string{"d", "t", "m", "a"}
+var screenActionKeys = []string{"d", "t", "L", "m", "a"}
 
 func (board *pullRequestBoard) screenActions() []plugin.Action {
 	var offered []plugin.Action
@@ -228,6 +229,61 @@ func (board *pullRequestBoard) chooseReviewer(selection plugin.Selection) plugin
 			return board.requestReview(selection, Reviewer{Login: option})
 		},
 	}}
+}
+
+const appliedLabelMark = "✓ "
+
+func labelOptions(row Row) []string {
+	labels := slices.Clone(row.RepositoryLabels)
+	for _, label := range row.PullRequest.Labels {
+		if !slices.Contains(labels, label) {
+			labels = append(labels, label)
+		}
+	}
+	slices.Sort(labels)
+	for index, label := range labels {
+		if slices.Contains(row.PullRequest.Labels, label) {
+			labels[index] = appliedLabelMark + label
+		}
+	}
+	return labels
+}
+
+func (board *pullRequestBoard) labelActionLabel(row plugin.Row) string {
+	if len(labelOptions(row.(Row))) == 0 {
+		return ""
+	}
+	return "label"
+}
+
+func (board *pullRequestBoard) chooseLabel(selection plugin.Selection) plugin.Effect {
+	pr := pullRequestOf(selection)
+	return plugin.Effect{Choice: &plugin.Choice{
+		Question: "Label " + pr.Label(),
+		Options:  plugin.UnkeyedOptions(labelOptions(selection.Row.(Row))),
+		Menu:     true,
+		Pick: func(option string) plugin.Effect {
+			if label, applied := strings.CutPrefix(option, appliedLabelMark); applied {
+				return board.changeLabel(selection, nil, label)
+			}
+			return board.changeLabel(selection, []string{option}, "")
+		},
+	}}
+}
+
+func (board *pullRequestBoard) changeLabel(selection plugin.Selection, add []string, remove string) plugin.Effect {
+	pr := pullRequestOf(selection)
+	notice := "Adding label " + strings.Join(add, "") + " to " + pr.Label() + "…"
+	var removed []string
+	if remove != "" {
+		removed = []string{remove}
+		notice = "Removing label " + remove + " from " + pr.Label() + "…"
+	}
+	return plugin.Effect{
+		Notice:     notice,
+		Command:    func() error { return board.provider.ChangeLabels(pr, add, removed) },
+		RefreshRow: selection.Row,
+	}
 }
 
 func (board *pullRequestBoard) requestReview(selection plugin.Selection, reviewer Reviewer) plugin.Effect {

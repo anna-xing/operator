@@ -280,6 +280,46 @@ func TestTeamMembersAreNotListedWithoutAReviewTeam(t *testing.T) {
 	stub.assertCommands(t)
 }
 
+func TestRepositoryLabelsAreListedOnePerLineKeepingSpacesAndSorted(t *testing.T) {
+	stub := stubShell(t, "needs design\n\nbug\n")
+
+	labels, err := providerFor(partners).RepositoryLabels(partners)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if expected := []string{"bug", "needs design"}; !reflect.DeepEqual(labels, expected) {
+		t.Fatalf("labels = %v, expected %v", labels, expected)
+	}
+	stub.assertCommands(t, []string{
+		"gh", "label", "list", "-R", partners.FullName(), "--limit", "200", "--json", "name", "--jq", ".[].name",
+	})
+}
+
+func TestChangeLabelsNamesOnlyTheListsItWasGiven(t *testing.T) {
+	cases := map[string]struct {
+		add, remove []string
+		flags       []string
+	}{
+		"add only":    {[]string{"bug", "needs design"}, nil, []string{"--add-label", "bug,needs design"}},
+		"remove only": {nil, []string{"docs"}, []string{"--remove-label", "docs"}},
+		"both":        {[]string{"bug"}, []string{"docs"}, []string{"--add-label", "bug", "--remove-label", "docs"}},
+	}
+	for name, test := range cases {
+		t.Run(name, func(t *testing.T) {
+			pr := fixturePullRequest(partners)
+			stub := stubShell(t, "")
+
+			err := providerFor(partners).ChangeLabels(pr, test.add, test.remove)
+
+			if err != nil {
+				t.Fatal(err)
+			}
+			stub.assertCommands(t, append([]string{"gh", "pr", "edit", pr.URL}, test.flags...))
+		})
+	}
+}
+
 func TestSubmitReviewOfAnApprovalWithoutABodyOrCommentsSendsOnlyTheEvent(t *testing.T) {
 	pr := fixturePullRequest(storefront)
 	stub := stubShell(t, "")
@@ -431,15 +471,17 @@ func TestEveryMethodReturnsTheFailureOfTheCommandItRan(t *testing.T) {
 		"SaveDescription": func(p *provider) error {
 			return p.SaveDescription(pr, pullrequests.Description{Title: "title", Body: "body"})
 		},
-		"Comments":      func(p *provider) error { _, err := p.Comments(pr); return err },
-		"Conversation":  func(p *provider) error { _, err := p.Conversation(pr); return err },
-		"PostComment":   func(p *provider) error { return p.PostComment(pr, target, "body") },
-		"SetDraft":      func(p *provider) error { return p.SetDraft(pr, false) },
-		"SetAutoMerge":  func(p *provider) error { return p.SetAutoMerge(pr, true) },
-		"Merge":         func(p *provider) error { return p.Merge(pr) },
-		"SubmitReview":  func(p *provider) error { return p.SubmitReview(pr, pullrequests.Review{}) },
-		"RequestReview": func(p *provider) error { return p.RequestReview(pr, pullrequests.Reviewer{Login: "alice"}) },
-		"TeamMembers":   func(p *provider) error { _, err := p.TeamMembers(storefront); return err },
+		"Comments":         func(p *provider) error { _, err := p.Comments(pr); return err },
+		"Conversation":     func(p *provider) error { _, err := p.Conversation(pr); return err },
+		"PostComment":      func(p *provider) error { return p.PostComment(pr, target, "body") },
+		"SetDraft":         func(p *provider) error { return p.SetDraft(pr, false) },
+		"SetAutoMerge":     func(p *provider) error { return p.SetAutoMerge(pr, true) },
+		"Merge":            func(p *provider) error { return p.Merge(pr) },
+		"SubmitReview":     func(p *provider) error { return p.SubmitReview(pr, pullrequests.Review{}) },
+		"RequestReview":    func(p *provider) error { return p.RequestReview(pr, pullrequests.Reviewer{Login: "alice"}) },
+		"RepositoryLabels": func(p *provider) error { _, err := p.RepositoryLabels(storefront); return err },
+		"ChangeLabels":     func(p *provider) error { return p.ChangeLabels(pr, []string{"bug"}, nil) },
+		"TeamMembers":      func(p *provider) error { _, err := p.TeamMembers(storefront); return err },
 	}
 	stubShellWith(t, func([]string) ([]byte, error) { return nil, errorFromGh })
 

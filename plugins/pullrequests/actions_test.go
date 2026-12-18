@@ -103,7 +103,7 @@ func TestHelpListsTheActionsInTheOrderOfTheBoardAndNamesTheConfiguredEditor(t *t
 	help := helpLine(model)
 
 	expected := "enter diff · p description · o open · v " + testEditorName + " · d ready · t request" +
-		" · m merge · a review · f filters · r refresh · q quit"
+		" · L label · m merge · a review · f filters · r refresh · q quit"
 	if help != expected {
 		t.Fatalf("help = %q, expected %q", help, expected)
 	}

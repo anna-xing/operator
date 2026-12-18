@@ -8,7 +8,7 @@ import (
 func TestBoardLoadDropsTheDiffOfAPullRequestThatWasMerged(t *testing.T) {
 	provider := newFakeProvider()
 	merged := provider.pullRequest(3)
-	board := &pullRequestBoard{provider: provider, diffs: newDiffCache(), members: newTeamMemberCache(func() time.Time { return time.Time{} })}
+	board := &pullRequestBoard{provider: provider, diffs: newDiffCache(), members: newRememberedListCache(func() time.Time { return time.Time{} }), labels: newRememberedListCache(func() time.Time { return time.Time{} })}
 	board.diffs.store(merged, loadedDiff{files: parseDiff(fixtureDiff)}, 1)
 	provider.close(merged, true)
 

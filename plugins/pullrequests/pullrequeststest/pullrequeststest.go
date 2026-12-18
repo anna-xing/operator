@@ -56,6 +56,14 @@ func (provider *Provider) ReviewTeam() string { return "" }
 
 func (provider *Provider) TeamMembers(pullrequests.Repository) ([]string, error) { return nil, nil }
 
+func (provider *Provider) RepositoryLabels(pullrequests.Repository) ([]string, error) {
+	return nil, nil
+}
+
+func (provider *Provider) ChangeLabels(pullrequests.PullRequest, []string, []string) error {
+	return nil
+}
+
 func (provider *Provider) PullRequests() ([]pullrequests.PullRequest, string, error) {
 	return provider.Open, "viewer", nil
 }

@@ -2,6 +2,7 @@ package pullrequests
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -29,11 +30,23 @@ func (board *pullRequestBoard) tools() []plugin.Tool {
 			Input:       pullRequestInput{},
 			Run:         board.enableAutoMerge,
 		},
+		{
+			Name:        "change_labels",
+			Description: "Adds and removes labels on an open pull request. Label names must already exist in the repository; creating one is not possible here.",
+			Input:       changeLabelsInput{},
+			Run:         board.changeLabels,
+		},
 	}
 }
 
 type pullRequestInput struct {
 	URL string `json:"url" jsonschema:"the pull request's URL, as list_pull_requests reports it"`
+}
+
+type changeLabelsInput struct {
+	URL    string   `json:"url" jsonschema:"the pull request's URL, as list_pull_requests reports it"`
+	Add    []string `json:"add" jsonschema:"names of labels to add; each must already exist in the repository"`
+	Remove []string `json:"remove" jsonschema:"names of labels to remove"`
 }
 
 type pullRequestSummary struct {
@@ -202,6 +215,37 @@ func (board *pullRequestBoard) enableAutoMerge(call plugin.ToolCall) plugin.Tool
 				return nil, err
 			}
 			return map[string]any{"url": pullRequest.URL, "auto_merge": true}, nil
+		},
+	}
+}
+
+func (board *pullRequestBoard) changeLabels(call plugin.ToolCall) plugin.ToolResult {
+	input := call.Arguments.(changeLabelsInput)
+	row, err := findRow(call, input.URL)
+	if err != nil {
+		return plugin.ToolError(err)
+	}
+	pullRequest := row.PullRequest
+	if !row.AgentsMayChange {
+		return plugin.ToolError(fmt.Errorf("%s is outside the tiers agents may change: [pull_requests] agent_tiers does not include it; nothing was changed", pullRequest.Label()))
+	}
+	if len(input.Add) == 0 && len(input.Remove) == 0 {
+		return plugin.ToolError(fmt.Errorf("add and remove are both empty, so there is nothing to change"))
+	}
+	if len(row.RepositoryLabels) > 0 {
+		for _, label := range input.Add {
+			if !slices.Contains(row.RepositoryLabels, label) {
+				return plugin.ToolError(fmt.Errorf("%s has no label %q; %s defines %s; nothing was changed", pullRequest.Repository.FullName(), label, pullRequest.Repository.FullName(), strings.Join(row.RepositoryLabels, ", ")))
+			}
+		}
+	}
+	return plugin.ToolResult{
+		Refresh: true,
+		Command: func() (any, error) {
+			if err := board.provider.ChangeLabels(pullRequest, input.Add, input.Remove); err != nil {
+				return nil, err
+			}
+			return map[string]any{"url": pullRequest.URL, "added": nonNil(input.Add), "removed": nonNil(input.Remove)}, nil
 		},
 	}
 }

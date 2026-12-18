@@ -22,6 +22,8 @@ type Provider interface {
 	Merge(pullRequest PullRequest) error
 	RequestReview(pullRequest PullRequest, reviewer Reviewer) error
 	TeamMembers(repository Repository) ([]string, error)
+	RepositoryLabels(repository Repository) ([]string, error)
+	ChangeLabels(pullRequest PullRequest, add, remove []string) error
 	SubmitReview(pullRequest PullRequest, review Review) error
 	Image(address string) ([]byte, error)
 }

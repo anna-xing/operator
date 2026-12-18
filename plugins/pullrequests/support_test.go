@@ -64,6 +64,8 @@ type recordedCall struct {
 	target   CommentTarget
 	review   Review
 	reviewer Reviewer
+	added    []string
+	removed  []string
 }
 
 func draftCall(pr PullRequest, draft bool) recordedCall {
@@ -72,6 +74,10 @@ func draftCall(pr PullRequest, draft bool) recordedCall {
 
 func autoMergeCall(pr PullRequest, enabled bool) recordedCall {
 	return recordedCall{method: "SetAutoMerge", url: pr.URL, flag: enabled}
+}
+
+func changeLabelsCall(pr PullRequest, added, removed []string) recordedCall {
+	return recordedCall{method: "ChangeLabels", url: pr.URL, added: added, removed: removed}
 }
 
 func mergeCall(pr PullRequest) recordedCall {
@@ -103,6 +109,7 @@ type fakeProvider struct {
 	repositories      []Repository
 	reviewTeam        string
 	teamMembers       []string
+	repositoryLabels  []string
 	pullRequests      []PullRequest
 	lineCounts        map[string]LineCount
 	ciStates          map[string]CIState
@@ -147,12 +154,13 @@ func newFakeProvider() *fakeProvider {
 		},
 	}
 	return &fakeProvider{
-		repositories: []Repository{storefrontRepository, billingRepository, reportsRepository, platformRepository},
-		reviewTeam:   testReviewTeam,
-		teamMembers:  []string{"bob", testViewer, "alice", "person", "someone-else"},
-		pullRequests: pullRequests,
-		lineCounts:   map[string]LineCount{pullRequests[0].URL: {Additions: 12, Deletions: 3}},
-		ciStates:     map[string]CIState{pullRequests[0].URL: CIStateFailing, pullRequests[2].URL: CIStateNone},
+		repositories:     []Repository{storefrontRepository, billingRepository, reportsRepository, platformRepository},
+		reviewTeam:       testReviewTeam,
+		repositoryLabels: []string{"bug", "docs", "needs design"},
+		teamMembers:      []string{"bob", testViewer, "alice", "person", "someone-else"},
+		pullRequests:     pullRequests,
+		lineCounts:       map[string]LineCount{pullRequests[0].URL: {Additions: 12, Deletions: 3}},
+		ciStates:         map[string]CIState{pullRequests[0].URL: CIStateFailing, pullRequests[2].URL: CIStateNone},
 		comments: []ReviewComment{
 			{ID: 10, Path: "first.py", Line: 2, Side: CommentSideNew, Author: "reviewer", Body: "Why this change?", CreatedAt: updated(9)},
 			{ID: 11, InReplyTo: 10, Path: "first.py", Line: 2, Side: CommentSideNew, Author: "person", Body: "Because it was wrong.", CreatedAt: updated(9).Add(30 * time.Minute)},
@@ -217,6 +225,19 @@ func (fake *fakeProvider) TeamMembers(repository Repository) ([]string, error) {
 		return nil, err
 	}
 	return slices.Clone(fake.teamMembers), nil
+}
+
+func (fake *fakeProvider) RepositoryLabels(Repository) ([]string, error) {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	if err := fake.failures["RepositoryLabels"]; err != nil {
+		return nil, err
+	}
+	return slices.Clone(fake.repositoryLabels), nil
+}
+
+func (fake *fakeProvider) ChangeLabels(pr PullRequest, add, remove []string) error {
+	return fake.change("ChangeLabels", recordedCall{url: pr.URL, added: add, removed: remove})
 }
 
 func (fake *fakeProvider) memberRequestsFor(owner string) int {

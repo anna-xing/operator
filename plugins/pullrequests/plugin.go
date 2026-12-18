@@ -49,7 +49,8 @@ type pullRequestBoard struct {
 	editor     config.Editor
 	reviewTeam string
 	diffs      *diffCache
-	members    *teamMemberCache
+	members    *rememberedListCache
+	labels     *rememberedListCache
 	reviews    *pendingReviews
 	host       *plugin.Host
 	images     *images.Gallery
@@ -74,7 +75,8 @@ func (pullRequests *pullRequestsPlugin) Setup(host *plugin.Host) error {
 		editor:     host.Editor(),
 		reviewTeam: provider.ReviewTeam(),
 		diffs:      newDiffCache(),
-		members:    newTeamMemberCache(pullRequests.now),
+		members:    newRememberedListCache(pullRequests.now),
+		labels:     newRememberedListCache(pullRequests.now),
 		reviews:    newPendingReviews(),
 		host:       host,
 		images:     host.Images(),
@@ -117,15 +119,16 @@ func (board *pullRequestBoard) reload(row plugin.Row) (plugin.Row, error) {
 		board.diffs.forget(previous.PullRequest)
 		return nil, nil
 	}
-	return board.newRow(pr, previous.Viewer, previous.TeamMembers), nil
+	return board.newRow(pr, previous.Viewer, previous.TeamMembers, previous.RepositoryLabels), nil
 }
 
-func (board *pullRequestBoard) newRow(pr PullRequest, viewer string, teamMembers []string) Row {
+func (board *pullRequestBoard) newRow(pr PullRequest, viewer string, teamMembers, repositoryLabels []string) Row {
 	row := Row{
-		PullRequest: pr,
-		Viewer:      viewer,
-		TeamMembers: teamMembers,
-		Checkout:    filepath.Join(board.settings.CloneRoot, pr.Repository.Name),
+		PullRequest:      pr,
+		Viewer:           viewer,
+		TeamMembers:      teamMembers,
+		RepositoryLabels: repositoryLabels,
+		Checkout:         filepath.Join(board.settings.CloneRoot, pr.Repository.Name),
 	}
 	row.AgentsMayChange = board.settings.agentsMayChange(row)
 	return row
@@ -139,15 +142,17 @@ func (board *pullRequestBoard) restoreRows(saved []byte) ([]plugin.Row, error) {
 	rows := make([]plugin.Row, len(restored))
 	for index, row := range restored {
 		previous := row.(Row)
-		rows[index] = board.newRow(previous.PullRequest, previous.Viewer, previous.TeamMembers)
+		rows[index] = board.newRow(previous.PullRequest, previous.Viewer, previous.TeamMembers, previous.RepositoryLabels)
 	}
 	return rows, nil
 }
 
 func (board *pullRequestBoard) load() ([]plugin.Row, error) {
 	waitForMembers := board.loadTeamMembers()
+	waitForLabels := board.loadRepositoryLabels()
 	pullRequests, viewer, err := board.provider.PullRequests()
 	membersByOwner := waitForMembers()
+	labelsByRepository := waitForLabels()
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +160,7 @@ func (board *pullRequestBoard) load() ([]plugin.Row, error) {
 	board.diffs.retainOnly(pullRequests)
 	rows := make([]plugin.Row, len(pullRequests))
 	for index, pr := range pullRequests {
-		rows[index] = board.newRow(pr, viewer, membersByOwner[strings.ToLower(pr.Repository.Owner)])
+		rows[index] = board.newRow(pr, viewer, membersByOwner[strings.ToLower(pr.Repository.Owner)], labelsByRepository[pr.Repository.FullName()])
 	}
 	return inStackOrder(rows), nil
 }
@@ -168,39 +173,51 @@ func (board *pullRequestBoard) section() func(plugin.Row) int {
 }
 
 func (board *pullRequestBoard) loadTeamMembers() func() map[string][]string {
-	var owners []string
 	var repositories []Repository
 	if board.reviewTeam != "" {
-		for _, repository := range board.provider.Repositories() {
-			owner := strings.ToLower(repository.Owner)
-			if !slices.Contains(owners, owner) {
-				owners = append(owners, owner)
-				repositories = append(repositories, repository)
-			}
+		repositories = board.provider.Repositories()
+	}
+	return loadRememberedLists(board.members, repositories,
+		func(repository Repository) string { return strings.ToLower(repository.Owner) },
+		board.provider.TeamMembers)
+}
+
+func (board *pullRequestBoard) loadRepositoryLabels() func() map[string][]string {
+	return loadRememberedLists(board.labels, board.provider.Repositories(), Repository.FullName, board.provider.RepositoryLabels)
+}
+
+func loadRememberedLists(cache *rememberedListCache, repositories []Repository, keyOf func(Repository) string, list func(Repository) ([]string, error)) func() map[string][]string {
+	var keys []string
+	var listed []Repository
+	for _, repository := range repositories {
+		key := keyOf(repository)
+		if !slices.Contains(keys, key) {
+			keys = append(keys, key)
+			listed = append(listed, repository)
 		}
 	}
-	listed := make([][]string, len(owners))
+	results := make([][]string, len(keys))
 	var group sync.WaitGroup
-	for index, repository := range repositories {
+	for index, repository := range listed {
 		group.Go(func() {
-			owner := owners[index]
-			if logins, remembered := board.members.lookup(owner); remembered {
-				listed[index] = logins
+			key := keys[index]
+			if values, remembered := cache.lookup(key); remembered {
+				results[index] = values
 			} else {
-				logins, err := board.provider.TeamMembers(repository)
+				values, err := list(repository)
 				if err == nil {
-					listed[index] = logins
+					results[index] = values
 				}
-				board.members.remember(owner, listed[index])
+				cache.remember(key, results[index])
 			}
 		})
 	}
 	return func() map[string][]string {
 		group.Wait()
-		membersByOwner := make(map[string][]string, len(owners))
-		for index, owner := range owners {
-			membersByOwner[owner] = listed[index]
+		byKey := make(map[string][]string, len(keys))
+		for index, key := range keys {
+			byKey[key] = results[index]
 		}
-		return membersByOwner
+		return byKey
 	}
 }

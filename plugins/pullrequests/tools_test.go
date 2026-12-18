@@ -232,3 +232,42 @@ func TestPullRequestConversationReadsTheDescriptionTheConversationAndTheReviewCo
 		t.Fatalf("review comments = %+v", read.Comments)
 	}
 }
+
+func TestChangeLabelsAsksTheProviderForAPullRequestInsideAgentTiers(t *testing.T) {
+	provider := newFakeProvider()
+	provider.pullRequests[1].Author = testViewer
+	pr := provider.pullRequest(2)
+	client := newSetup(provider).servedBoard(t)
+
+	_, failed := client.Call(t, "change_labels", map[string]any{"url": pr.URL, "add": []string{"docs"}, "remove": []string{"bug"}})
+
+	if failed {
+		t.Fatal("the call failed")
+	}
+	assertCalls(t, provider, changeLabelsCall(pr, []string{"docs"}, []string{"bug"}))
+}
+
+func TestChangeLabelsRefusesWhatItMustAndChangesNothing(t *testing.T) {
+	provider := newFakeProvider()
+	provider.pullRequests[1].Author = testViewer
+	inside, outside := provider.pullRequest(2), provider.pullRequest(3)
+	client := newSetup(provider).servedBoard(t)
+	cases := map[string]struct {
+		arguments map[string]any
+		expected  string
+	}{
+		"a pull request outside agent_tiers": {map[string]any{"url": outside.URL, "add": []string{"docs"}}, "[pull_requests] agent_tiers does not include it"},
+		"an empty change":                    {map[string]any{"url": inside.URL}, "nothing to change"},
+		"a label the repository lacks":       {map[string]any{"url": inside.URL, "add": []string{"missing"}}, strings.Join(provider.repositoryLabels, ", ")},
+	}
+	for name, test := range cases {
+		t.Run(name, func(t *testing.T) {
+			text, failed := client.Call(t, "change_labels", test.arguments)
+
+			if !failed || !strings.Contains(text, test.expected) {
+				t.Fatalf("text = %q, failed = %v", text, failed)
+			}
+			assertCalls(t, provider)
+		})
+	}
+}

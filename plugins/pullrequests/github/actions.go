@@ -339,3 +339,30 @@ func (github *provider) TeamMembers(repository pullrequests.Repository) ([]strin
 	sort.Strings(logins)
 	return logins, nil
 }
+
+func (github *provider) RepositoryLabels(repository pullrequests.Repository) ([]string, error) {
+	output, err := shell.Run("gh", "label", "list", "-R", repository.FullName(), "--limit", "200", "--json", "name", "--jq", ".[].name")
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, line := range strings.Split(string(output), "\n") {
+		if name := strings.TrimSpace(line); name != "" {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	return names, nil
+}
+
+func (github *provider) ChangeLabels(pr pullrequests.PullRequest, add, remove []string) error {
+	command := []string{"gh", "pr", "edit", pr.URL}
+	if len(add) > 0 {
+		command = append(command, "--add-label", strings.Join(add, ","))
+	}
+	if len(remove) > 0 {
+		command = append(command, "--remove-label", strings.Join(remove, ","))
+	}
+	_, err := shell.Run(command...)
+	return err
+}

@@ -11,11 +11,15 @@ import (
 )
 
 func reviewerMenu(model *plugin.Model) []string {
+	return menuOptions(model, "Request review on")
+}
+
+func menuOptions(model *plugin.Model, question string) []string {
 	var options []string
 	inMenu := false
 	for _, line := range strings.Split(view(model), "\n") {
 		switch {
-		case strings.Contains(line, "Request review on"):
+		case strings.Contains(line, question):
 			inMenu = true
 		case strings.Contains(line, "enter pick"):
 			return options
@@ -170,7 +174,7 @@ func TestMembersAreNotListedAgainOnARefreshWithinTheirLifetime(t *testing.T) {
 	clock := &steppedClock{time: time.Date(2026, 11, 10, 9, 0, 0, 0, time.UTC)}
 	model := newSetup(provider).withClock(clock.now).started(t)
 
-	clock.advance(teamMemberLifetime - time.Minute)
+	clock.advance(rememberedListLifetime - time.Minute)
 	press(t, model, "r")
 
 	if requests := provider.memberRequestsFor(storefrontRepository.Owner); requests != 1 {
@@ -183,7 +187,7 @@ func TestMembersAreListedAgainOnceTheirLifetimeHasPassed(t *testing.T) {
 	clock := &steppedClock{time: time.Date(2026, 11, 10, 9, 0, 0, 0, time.UTC)}
 	model := newSetup(provider).withClock(clock.now).started(t)
 
-	clock.advance(teamMemberLifetime)
+	clock.advance(rememberedListLifetime)
 	press(t, model, "r")
 
 	if requests := provider.memberRequestsFor(storefrontRepository.Owner); requests != 2 {
@@ -197,7 +201,7 @@ func TestMembersThatFailedToListAreRequestedAgainOnlyOnceTheirLifetimeHasPassed(
 	clock := &steppedClock{time: time.Date(2026, 11, 10, 9, 0, 0, 0, time.UTC)}
 	model := newSetup(provider).withClock(clock.now).started(t)
 
-	clock.advance(teamMemberLifetime - time.Minute)
+	clock.advance(rememberedListLifetime - time.Minute)
 	press(t, model, "r")
 
 	if requests := provider.memberRequestsFor(storefrontRepository.Owner); requests != 1 {
