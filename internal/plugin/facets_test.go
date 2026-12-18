@@ -502,20 +502,16 @@ func TestFilterMenuTallerThanTheTerminalShowsTheOptionUnderTheCursor(t *testing.
 	}
 }
 
-func groupsFacetWithSeveralValues() Facet {
-	return Facet{
-		Title:           "Groups",
-		OptionsFromRows: true,
-		Values:          func(row Row) []string { return strings.Split(row.(fakeRow).group, ",") },
-	}
-}
-
 func TestFacetWithSeveralValuesPerRowListsEveryValueAndKeepsARowShownWhileAnyOfItsValuesIsSelected(t *testing.T) {
 	rows := []Row{
 		fakeRow{key: "a", name: "apple", group: "fruit,snack"},
 		fakeRow{key: "b", name: "broccoli", group: "vegetable"},
 	}
-	model := modelForBoard(t, boardWithFacets(rows, groupsFacetWithSeveralValues()))
+	model := modelForBoard(t, boardWithFacets(rows, Facet{
+		Title:           "Groups",
+		OptionsFromRows: true,
+		Values:          func(row Row) []string { return strings.Split(row.(fakeRow).group, ",") },
+	}))
 
 	if expected := []string{"fruit", "snack", "vegetable"}; !reflect.DeepEqual(optionValues(model), expected) {
 		t.Fatalf("option values = %v, expected %v", optionValues(model), expected)
