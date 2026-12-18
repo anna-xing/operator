@@ -255,6 +255,7 @@ type Facet struct {
 	Options         []FacetOption
 	OptionsFromRows bool
 	Value           func(row Row) string
+	Values          func(row Row) []string
 	Single          bool
 	Selected        []string
 	CycleKey        string

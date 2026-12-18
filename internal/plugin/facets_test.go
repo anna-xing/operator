@@ -501,3 +501,57 @@ func TestFilterMenuTallerThanTheTerminalShowsTheOptionUnderTheCursor(t *testing.
 		t.Fatalf("the cursor is not on %q:\n%s", labels[30], screenText(model))
 	}
 }
+
+func groupsFacetWithSeveralValues() Facet {
+	return Facet{
+		Title:           "Groups",
+		OptionsFromRows: true,
+		Values:          func(row Row) []string { return strings.Split(row.(fakeRow).group, ",") },
+	}
+}
+
+func TestFacetWithSeveralValuesPerRowListsEveryValueAndKeepsARowShownWhileAnyOfItsValuesIsSelected(t *testing.T) {
+	rows := []Row{
+		fakeRow{key: "a", name: "apple", group: "fruit,snack"},
+		fakeRow{key: "b", name: "broccoli", group: "vegetable"},
+	}
+	model := modelForBoard(t, boardWithFacets(rows, groupsFacetWithSeveralValues()))
+
+	if expected := []string{"fruit", "snack", "vegetable"}; !reflect.DeepEqual(optionValues(model), expected) {
+		t.Fatalf("option values = %v, expected %v", optionValues(model), expected)
+	}
+
+	plugintest.Press(t, model, "f", "1")
+	if !reflect.DeepEqual(visibleNames(model), []string{"apple", "broccoli"}) {
+		t.Fatalf("visible with one of apple's values off = %v", visibleNames(model))
+	}
+
+	plugintest.Press(t, model, "2")
+	if !reflect.DeepEqual(visibleNames(model), []string{"broccoli"}) {
+		t.Fatalf("visible with both of apple's values off = %v", visibleNames(model))
+	}
+}
+
+func TestBoardRegistrationRefusesAFacetWithoutExactlyOneOfValueAndValues(t *testing.T) {
+	valueOf := func(row Row) string { return "" }
+	valuesOf := func(row Row) []string { return nil }
+	cases := map[string]struct {
+		facet    Facet
+		expected string
+	}{
+		"neither":           {Facet{Title: "Groups"}, "without a Value or Values function"},
+		"both":              {Facet{Title: "Groups", Value: valueOf, Values: valuesOf}, "with both a Value and a Values function"},
+		"values and single": {Facet{Title: "Groups", Values: valuesOf, Single: true}, "cannot also be a single facet"},
+	}
+	for name, test := range cases {
+		t.Run(name, func(t *testing.T) {
+			board := boardWithFacets(groceries(), test.facet)
+
+			_, err := buildHost(t, `plugins = ["fake"]`, boardPlugin("fake", board))
+
+			if err == nil || !strings.Contains(err.Error(), test.expected) || !strings.Contains(err.Error(), test.facet.Title) {
+				t.Fatalf("error = %v, expected one containing %q", err, test.expected)
+			}
+		})
+	}
+}

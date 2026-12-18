@@ -214,7 +214,7 @@ Board keys:
 | `t` | Request review: opens a list of the review team and its members, which you narrow by typing and pick with enter. The team is left out once it is requested, and so are the author and anyone already requested. A draft is marked ready for review first. Hidden when nobody is left to ask |
 | `m` | Merge now (squash, after a confirmation, key `m`), or enable or disable auto-merge (squash, key `a`). A draft is marked ready for review first |
 | `a` | Review: approve (`a`), request changes (`r`), or comment (`c`), written in your editor. It submits the pending comments you have collected in the diff view, after a confirmation, and the help line shows how many are pending. On your own pull request only a comment review is offered |
-| `f` | Filter by repository and by people or bots: `j`/`k` move, `space` toggles, `1` to `9` toggle the first nine options, `b` switches people and bots |
+| `f` | Filter by repository, people or bots, and label (a pull request with none has "no label"): `j`/`k` move, `space` toggles, `1` to `9` toggle the first nine options, `b` switches people and bots |
 | `tab` / `shift+tab` | Switch tabs, when plugins add more than one; the tab bar also stays on screen above a diff, a document, or a form, and each tab remembers what it has open |
 | `1` to `9` | Go to that tab, as numbered in the tab bar; a screen that is taking typed text gets digits itself, and `tab` still switches |
 | `←` / `→` or `h` / `l` | Move between the boards that share a tab, such as the workflow sections |
@@ -526,7 +526,7 @@ The tools:
 
 | Tool | What it does |
 | --- | --- |
-| `list_pull_requests` | The open pull requests on the board: repository, number, title, address, author, whether you are the author, draft, branches, review decision, conflict, auto-merge, requested reviewers, the tier the `order` setting places it in, every tier it is in (`tiers`), whether `agent_tiers` lets agents change it (`agents_may_change`), and the text of every column's cell. |
+| `list_pull_requests` | The open pull requests on the board: repository, number, title, address, author, whether you are the author, draft, branches, review decision, conflict, auto-merge, requested reviewers, labels, the tier the `order` setting places it in, every tier it is in (`tiers`), whether `agent_tiers` lets agents change it (`agents_may_change`), and the text of every column's cell. |
 | `pull_request_conversation` | A pull request's description, its conversation, and its review comments. |
 | `enable_auto_merge` | Turns on auto-merge with a squash commit. It refuses a draft, and a pull request outside `agent_tiers`. |
 | `read_document` | An `.apl` document that the plans board lists, by `repository` and `file`: its type, title, status, tags, author, update date, the pull requests it mentions, and its text without front matter. Needs `agent_plans`. |

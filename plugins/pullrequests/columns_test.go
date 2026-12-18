@@ -92,7 +92,7 @@ func TestBoardHasTheColumnsOfAPullRequestInOrder(t *testing.T) {
 	header := lineWith(t, model, "Review requested")
 
 	last := -1
-	for _, name := range []string{"Repo", "#", "Title", "Branch", "Base", "Author", "Lines", "State", "Review requested", "Updated"} {
+	for _, name := range []string{"Repo", "#", "Title", "Branch", "Base", "Author", "Lines", "State", "Labels", "Review requested", "Updated"} {
 		position := strings.Index(header, name)
 		if position <= last {
 			t.Fatalf("header %q has %q out of order", header, name)

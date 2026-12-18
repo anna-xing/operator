@@ -13,7 +13,7 @@ func TestBoardStartsOnPeopleAndAllRepositories(t *testing.T) {
 
 	assertShown(t, model, provider, provider.pullRequest(1), provider.pullRequest(3))
 	summary := strings.Split(view(model), "\n")[0]
-	if !strings.HasPrefix(summary, "Repositories: ● storefront  ● billing  ● reports  ● platform") || !strings.HasSuffix(summary, "Authors: people") {
+	if !strings.HasPrefix(summary, "Repositories: ● storefront  ● billing  ● reports  ● platform") || !strings.Contains(summary, "Authors: people") {
 		t.Fatalf("summary = %q", summary)
 	}
 }
@@ -82,7 +82,7 @@ func TestBotsFlagStartsOnBotAuthoredPullRequests(t *testing.T) {
 	model := newSetup(provider).withArguments("--bots").started(t)
 
 	assertShown(t, model, provider, provider.pullRequest(2))
-	if summary := strings.Split(view(model), "\n")[0]; !strings.HasSuffix(summary, "Authors: bots") {
+	if summary := strings.Split(view(model), "\n")[0]; !strings.Contains(summary, "Authors: bots") {
 		t.Fatalf("summary = %q", summary)
 	}
 }
@@ -160,4 +160,16 @@ func TestFlagsMarkOnlyTheirOwnFacetsAsGivenForThisRun(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestLabelsFacetFiltersPullRequestsByLabelAndOffersNoLabelForUnlabelledOnes(t *testing.T) {
+	provider := newFakeProvider()
+	provider.pullRequests[0].Labels = []string{"bug", "needs design"}
+	model := loadedBoardWith(t, provider)
+
+	press(t, model, "f", "7", "8", "esc")
+	assertShown(t, model, provider, provider.pullRequest(3))
+
+	press(t, model, "f", "8", "9", "esc")
+	assertShown(t, model, provider, provider.pullRequest(1))
 }

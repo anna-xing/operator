@@ -67,6 +67,7 @@ type PullRequest struct {
 	UpdatedAt               time.Time
 	RequestedUsers          []string
 	RequestedTeams          []string
+	Labels                  []string
 }
 
 func (pullRequest PullRequest) MessagePrefill() string {

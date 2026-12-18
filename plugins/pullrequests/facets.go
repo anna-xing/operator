@@ -10,6 +10,8 @@ import (
 const (
 	people = "people"
 	bots   = "bots"
+
+	noLabel = "no label"
 )
 
 func (board *pullRequestBoard) facets(selectedRepositories []string, showBots bool) []plugin.Facet {
@@ -42,6 +44,16 @@ func (board *pullRequestBoard) facets(selectedRepositories []string, showBots bo
 			Selected:        []string{selectedAuthors},
 			CycleKey:        "b",
 			GivenForThisRun: showBots,
+		},
+		{
+			Title:           "Labels",
+			OptionsFromRows: true,
+			Values: func(row plugin.Row) []string {
+				if labels := row.(Row).PullRequest.Labels; len(labels) > 0 {
+					return labels
+				}
+				return []string{noLabel}
+			},
 		},
 	}
 }

@@ -213,8 +213,14 @@ func validateBoard(board Board, owner string) error {
 		keys = append(keys, action.Key)
 	}
 	for _, facet := range board.Facets {
-		if facet.Value == nil {
-			return fmt.Errorf("board %q has facet %q without a Value function", board.Name, facet.Title)
+		if facet.Value == nil && facet.Values == nil {
+			return fmt.Errorf("board %q has facet %q without a Value or Values function", board.Name, facet.Title)
+		}
+		if facet.Value != nil && facet.Values != nil {
+			return fmt.Errorf("board %q has facet %q with both a Value and a Values function", board.Name, facet.Title)
+		}
+		if facet.Values != nil && facet.Single {
+			return fmt.Errorf("board %q facet %q has several values per row, so it cannot also be a single facet", board.Name, facet.Title)
 		}
 		if facet.OptionsFromRows && facet.Single {
 			return fmt.Errorf("board %q facet %q takes options from the rows, so it cannot also be a single facet", board.Name, facet.Title)

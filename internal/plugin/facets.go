@@ -48,10 +48,11 @@ func (state *facetState) refreshOptionsFromRows(rows []Row) {
 	}
 	var found []string
 	for _, row := range rows {
-		value := state.facet.Value(row)
-		if !known[value] {
-			known[value] = true
-			found = append(found, value)
+		for _, value := range state.valuesOf(row) {
+			if !known[value] {
+				known[value] = true
+				found = append(found, value)
+			}
 		}
 	}
 	slices.Sort(found)
@@ -64,8 +65,15 @@ func (state *facetState) refreshOptionsFromRows(rows []Row) {
 	state.facet.Options = options
 }
 
+func (state facetState) valuesOf(row Row) []string {
+	if state.facet.Values != nil {
+		return state.facet.Values(row)
+	}
+	return []string{state.facet.Value(row)}
+}
+
 func (state facetState) matches(row Row) bool {
-	return state.selected[state.facet.Value(row)]
+	return slices.ContainsFunc(state.valuesOf(row), func(value string) bool { return state.selected[value] })
 }
 
 func (state facetState) choose(value string) {

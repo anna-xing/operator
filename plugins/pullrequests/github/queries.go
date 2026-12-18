@@ -64,6 +64,7 @@ fragment pullRequestNodeFields on PullRequest {
   isInMergeQueue
   updatedAt
   reviewDecision
+  labels(first: 20) { nodes { name } }
   author { login __typename }
   reviewRequests(first: 20) {
     nodes {
@@ -118,6 +119,7 @@ type pullRequestNode struct {
 	UpdatedAt         time.Time
 	ReviewDecision    string
 	Author            *authorNode
+	Labels            struct{ Nodes []struct{ Name string } }
 	ReviewRequests    struct {
 		Nodes []struct {
 			RequestedReviewer *struct {
@@ -198,6 +200,9 @@ func (node pullRequestNode) pullRequest(source pullrequests.Repository) pullrequ
 		} else if reviewer.Login != "" {
 			result.RequestedUsers = append(result.RequestedUsers, reviewer.Login)
 		}
+	}
+	for _, label := range node.Labels.Nodes {
+		result.Labels = append(result.Labels, label.Name)
 	}
 	return result
 }

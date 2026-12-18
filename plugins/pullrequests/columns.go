@@ -157,6 +157,9 @@ func (board *pullRequestBoard) columns() []plugin.Column {
 		{Header: StateColumn, Cell: func(row plugin.Row, data any) []ui.Segment {
 			return ui.PlainSegments(row.(Row).stateMarks(board.reviewTeam, data))
 		}, Load: board.loadCIStates, Changes: ciStateChanges, Restore: plugin.RestoreValues[CIState]},
+		{Header: "Labels", MaxWidth: 24, Cell: func(row plugin.Row, _ any) []ui.Segment {
+			return ui.PlainSegments(strings.Join(row.(Row).PullRequest.Labels, ", "))
+		}},
 		{Header: "Review requested", MaxWidth: 30, Cell: func(row plugin.Row, _ any) []ui.Segment {
 			return row.(Row).reviewSegments(board.reviewTeam)
 		}},

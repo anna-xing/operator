@@ -16,6 +16,7 @@ const cannedPullRequests = `{"data": {
     {"number": 1, "title": "Draft from a person", "url": "https://example.test/storefront/1", "isDraft": true, "headRefOid": "first-commit", "headRefName": "feature/first", "baseRefName": "main", "mergeable": "CONFLICTING",
      "updatedAt": "2026-11-10T10:00:00Z", "reviewDecision": null,
      "author": {"login": "person", "__typename": "User"},
+     "labels": {"nodes": [{"name": "bug"}, {"name": "needs design"}]},
      "reviewRequests": {"nodes": []}},
     {"number": 2, "title": "Dependency update", "url": "https://example.test/storefront/2", "isDraft": false, "headRefName": "renovate/dependency", "baseRefName": "develop", "isCrossRepository": true, "mergeable": "MERGEABLE",
      "updatedAt": "2026-11-10T11:00:00Z", "reviewDecision": "APPROVED",
@@ -116,6 +117,7 @@ func TestPullRequestsReadDraftHeadCommitAuthorAndWhetherTheHeadIsInAnotherReposi
 	expected := pullrequests.PullRequest{
 		Repository: storefront, Number: 1, Title: "Draft from a person", URL: "https://example.test/storefront/1",
 		Author: "person", IsDraft: true, HeadCommit: "first-commit", HeadBranch: "feature/first", BaseBranch: "main", HasConflicts: true, UpdatedAt: time.Date(2026, 11, 10, 10, 0, 0, 0, time.UTC),
+		Labels: []string{"bug", "needs design"},
 	}
 	if !reflect.DeepEqual(draft, expected) {
 		t.Fatalf("pull request = %+v, expected %+v", draft, expected)

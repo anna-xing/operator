@@ -12,7 +12,7 @@ func (board *pullRequestBoard) tools() []plugin.Tool {
 	return []plugin.Tool{
 		{
 			Name:        "list_pull_requests",
-			Description: "Lists the open pull requests on the board as the person sees them: repository, number, title, URL, author, whether the viewer is the author, draft, branches, review decision, conflict, auto-merge, requested reviewers, the tier the board order places it in (empty when no order is set), every tier it is in, whether agents may change it, and the text of every column's cell, such as CI and agent sessions.",
+			Description: "Lists the open pull requests on the board as the person sees them: repository, number, title, URL, author, whether the viewer is the author, draft, branches, review decision, conflict, auto-merge, requested reviewers, labels, the tier the board order places it in (empty when no order is set), every tier it is in, whether agents may change it, and the text of every column's cell, such as CI and agent sessions.",
 			ReadOnly:    true,
 			Run:         board.listPullRequests,
 		},
@@ -52,6 +52,7 @@ type pullRequestSummary struct {
 	InMergeQueue       bool              `json:"in_merge_queue"`
 	RequestedReviewers []string          `json:"requested_reviewers"`
 	RequestedTeams     []string          `json:"requested_teams"`
+	Labels             []string          `json:"labels"`
 	Tier               string            `json:"tier"`
 	Tiers              []string          `json:"tiers"`
 	AgentsMayChange    bool              `json:"agents_may_change"`
@@ -78,7 +79,7 @@ func (board *pullRequestBoard) listPullRequests(call plugin.ToolCall) plugin.Too
 			Repository: pullRequest.Repository.FullName(), Number: pullRequest.Number, Title: pullRequest.Title, URL: pullRequest.URL, Author: pullRequest.Author, ViewerIsAuthor: strings.EqualFold(pullRequest.Author, row.Viewer),
 			Draft: pullRequest.IsDraft, HeadBranch: pullRequest.HeadBranch, BaseBranch: pullRequest.BaseBranch, ReviewDecision: pullRequest.ReviewDecision.String(),
 			Conflict: pullRequest.HasConflicts, AutoMerge: pullRequest.AutoMerge, InMergeQueue: pullRequest.InMergeQueue,
-			RequestedReviewers: nonNil(pullRequest.RequestedUsers), RequestedTeams: nonNil(pullRequest.RequestedTeams),
+			RequestedReviewers: nonNil(pullRequest.RequestedUsers), RequestedTeams: nonNil(pullRequest.RequestedTeams), Labels: nonNil(pullRequest.Labels),
 			Tier: board.settings.tierName(row), Tiers: matchingTiers(row), AgentsMayChange: row.AgentsMayChange, Cells: toolRow.Cells,
 		}
 	}
