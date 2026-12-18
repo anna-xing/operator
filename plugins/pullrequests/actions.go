@@ -264,24 +264,26 @@ func (board *pullRequestBoard) chooseLabel(selection plugin.Selection) plugin.Ef
 		Menu:     true,
 		Pick: func(option string) plugin.Effect {
 			if label, applied := strings.CutPrefix(option, appliedLabelMark); applied {
-				return board.changeLabel(selection, nil, label)
+				return board.changeLabel(selection, label, false)
 			}
-			return board.changeLabel(selection, []string{option}, "")
+			return board.changeLabel(selection, option, true)
 		},
 	}}
 }
 
-func (board *pullRequestBoard) changeLabel(selection plugin.Selection, add []string, remove string) plugin.Effect {
+func (board *pullRequestBoard) changeLabel(selection plugin.Selection, label string, adding bool) plugin.Effect {
 	pr := pullRequestOf(selection)
-	notice := "Adding label " + strings.Join(add, "") + " to " + pr.Label() + "…"
-	var removed []string
-	if remove != "" {
-		removed = []string{remove}
-		notice = "Removing label " + remove + " from " + pr.Label() + "…"
+	var add, remove []string
+	notice := "Removing label " + label + " from " + pr.Label() + "…"
+	if adding {
+		add = []string{label}
+		notice = "Adding label " + label + " to " + pr.Label() + "…"
+	} else {
+		remove = []string{label}
 	}
 	return plugin.Effect{
 		Notice:     notice,
-		Command:    func() error { return board.provider.ChangeLabels(pr, add, removed) },
+		Command:    func() error { return board.provider.ChangeLabels(pr, add, remove) },
 		RefreshRow: selection.Row,
 	}
 }

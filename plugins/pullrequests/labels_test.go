@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestLabelMenuListsRepositoryAndOwnLabelsMarkingAppliedOnesAndPickingAddsOrRemoves(t *testing.T) {
+func TestLabelMenuListsRepositoryAndOwnLabelsMarkingTheAppliedOnes(t *testing.T) {
 	provider := newFakeProvider()
 	provider.pullRequests[2].Labels = []string{"bug", "legacy"}
 	pr := provider.pullRequest(3)
@@ -17,12 +17,29 @@ func TestLabelMenuListsRepositoryAndOwnLabelsMarkingAppliedOnesAndPickingAddsOrR
 	if options := menuOptions(model, "Label "+pr.Label()); !slices.Equal(options, expected) {
 		t.Fatalf("options = %v, expected %v", options, expected)
 	}
+}
 
-	press(t, model, "d", "o", "c", "s", "enter")
-	press(t, model, "L", "b", "u", "g", "enter")
+func TestPickingALabelInTheMenuAddsItWhenNotAppliedAndRemovesItWhenApplied(t *testing.T) {
+	cases := map[string]struct {
+		keys            []string
+		expectedAdded   []string
+		expectedRemoved []string
+	}{
+		"an unapplied label is added": {[]string{"d", "o", "c", "s"}, []string{"docs"}, nil},
+		"an applied label is removed": {[]string{"b", "u", "g"}, nil, []string{"bug"}},
+	}
+	for name, test := range cases {
+		t.Run(name, func(t *testing.T) {
+			provider := newFakeProvider()
+			provider.pullRequests[2].Labels = []string{"bug"}
+			pr := provider.pullRequest(3)
+			model := loadedBoardWith(t, provider)
 
-	assertCalls(t, provider,
-		changeLabelsCall(pr, []string{"docs"}, nil),
-		changeLabelsCall(pr, nil, []string{"bug"}),
-	)
+			press(t, model, "down", "down", "L")
+			press(t, model, test.keys...)
+			press(t, model, "enter")
+
+			assertCalls(t, provider, changeLabelsCall(pr, test.expectedAdded, test.expectedRemoved))
+		})
+	}
 }

@@ -1,6 +1,7 @@
 package pullrequests
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -230,7 +231,7 @@ func (board *pullRequestBoard) changeLabels(call plugin.ToolCall) plugin.ToolRes
 		return plugin.ToolError(fmt.Errorf("%s is outside the tiers agents may change: [pull_requests] agent_tiers does not include it; nothing was changed", pullRequest.Label()))
 	}
 	if len(input.Add) == 0 && len(input.Remove) == 0 {
-		return plugin.ToolError(fmt.Errorf("add and remove are both empty, so there is nothing to change"))
+		return plugin.ToolError(errors.New("add and remove are both empty, so there is nothing to change"))
 	}
 	if len(row.RepositoryLabels) > 0 {
 		for _, label := range input.Add {
