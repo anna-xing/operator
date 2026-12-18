@@ -165,3 +165,18 @@ func TestChatStartsOnlyOneTimerWhenWokenWhileTicking(t *testing.T) {
 		t.Fatal("a second timer started")
 	}
 }
+
+func TestChatDrawsMessagesWithTabsAndCarriageReturnsWithinTheWidth(t *testing.T) {
+	fixture := newHarness(t, 30)
+	fixture.loop.record(turn{messages: []string{"first\tcolumn\r\nsecond\tcolumn\r\n"}, reply: "Finished"})
+	screen := chatOf(fixture)
+	width := 40
+
+	view := screen.View(width, 20)
+
+	for _, line := range strings.Split(view, "\n") {
+		if strings.ContainsAny(line, "\t\r") || ansi.StringWidth(line) > width {
+			t.Fatalf("line %q is not drawn within %d columns", line, width)
+		}
+	}
+}

@@ -47,8 +47,6 @@ func wholeFileThreadKey(path string) threadKey {
 	return threadKey{path, CommentSideNew, 0}
 }
 
-var commentSanitizer = strings.NewReplacer("\r", "", "\x1b", "", "\t", "    ")
-
 func authorHeading(author string, created time.Time, details ...string) string {
 	return ui.BoldStyle.Render(author) + ui.DimStyle.Render(strings.Join(append([]string{"", ui.AgeText(created)}, details...), " · "))
 }
@@ -61,7 +59,7 @@ func (thread commentThread) render(width int) []string {
 			corner = "├ "
 		}
 		lines = append(lines, ui.YellowStyle.Render(corner)+authorHeading(comment.Author, comment.CreatedAt))
-		body := commentSanitizer.Replace(strings.TrimSpace(comment.Body))
+		body := ui.Printable(strings.TrimSpace(comment.Body))
 		for _, text := range strings.Split(ansi.Wrap(body, max(width-2, 10), ""), "\n") {
 			lines = append(lines, ui.YellowStyle.Render("│ ")+text)
 		}
@@ -83,7 +81,7 @@ func (draft DraftComment) renderOutdated(width int) []string {
 
 func (draft DraftComment) renderUnder(heading string, width int) []string {
 	lines := []string{ui.YellowStyle.Render("┌ ") + ui.BoldStyle.Render(heading)}
-	body := commentSanitizer.Replace(strings.TrimSpace(draft.Body))
+	body := ui.Printable(strings.TrimSpace(draft.Body))
 	for _, text := range strings.Split(ansi.Wrap(body, max(width-2, 10), ""), "\n") {
 		lines = append(lines, ui.YellowStyle.Render("│ ")+text)
 	}

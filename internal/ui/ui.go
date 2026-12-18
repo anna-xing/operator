@@ -122,3 +122,9 @@ func FirstLineOfText(text string) string {
 	line, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
 	return strings.TrimSpace(line)
 }
+
+var printableReplacer = strings.NewReplacer("\r", "", "\x1b", "", "\t", "    ")
+
+func Printable(text string) string {
+	return printableReplacer.Replace(text)
+}

@@ -228,7 +228,7 @@ const entryIndent = "  "
 
 func (screen *chatScreen) wrapped(text string) []string {
 	width := max(screen.width-len(entryIndent), 1)
-	lines := strings.Split(ansi.Wrap(strings.ReplaceAll(text, "\x1b", ""), width, ""), "\n")
+	lines := strings.Split(ansi.Wrap(ui.Printable(text), width, ""), "\n")
 	for index, line := range lines {
 		lines[index] = entryIndent + line
 	}
@@ -264,10 +264,10 @@ func (screen *chatScreen) toolUseLine(use ToolUse) string {
 	if use.Failed {
 		failedMark = " — failed"
 	}
-	line := entryIndent + strings.ReplaceAll(use.Name, "\x1b", "")
+	line := entryIndent + ui.Printable(use.Name)
 	if use.Input != "" {
 		room := screen.width - ansi.StringWidth(line) - 1 - ansi.StringWidth(failedMark)
-		line += " " + ansi.Truncate(strings.ReplaceAll(use.Input, "\x1b", ""), max(room, 1), "…")
+		line += " " + ansi.Truncate(ui.Printable(use.Input), max(room, 1), "…")
 	}
 	line = ui.DimStyle.Render(line)
 	if use.Failed {

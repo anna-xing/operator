@@ -126,3 +126,13 @@ func TestMarkdownImagesMarksImagesInsideLinksAndTablesAsInline(t *testing.T) {
 		t.Fatalf("inline images = %v", inline)
 	}
 }
+
+func TestRenderMarkdownExpandsTabsSoMeasuredWidthMatchesTheTerminal(t *testing.T) {
+	lines := RenderMarkdown("```\nfunc x() {\n\treturn\n}\n```\r\n", 40)
+
+	for _, line := range lines {
+		if strings.ContainsAny(line, "\t\r") {
+			t.Fatalf("line %q holds a character the terminal would not measure as the host does", line)
+		}
+	}
+}
