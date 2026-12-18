@@ -31,9 +31,9 @@ func runChecks(provider *provider) []plugin.Finding {
 
 func TestChecksReportClaudeMissingFromThePathAsAProblemWithAFixAndPassWhenItIsThere(t *testing.T) {
 	withClaudeOnThePath(t, false)
-	missing := runChecks(newProvider())
+	missing := runChecks(newProvider(t))
 	withClaudeOnThePath(t, true)
-	found := runChecks(newProvider())
+	found := runChecks(newProvider(t))
 
 	if len(missing) != 1 || missing[0].Severity != plugin.Problem || missing[0].Fix == "" {
 		t.Fatalf("without claude: %+v", missing)

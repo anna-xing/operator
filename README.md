@@ -558,8 +558,9 @@ The `operator` plugin runs an agent that wakes when boards report events and mov
 toward merging. It is off until you add `"operator"` to `plugins`, and it needs `[mcp] address`, because
 the agent reads and acts only through the tools that `opr` serves (see "Tools for agents"). It runs
 `claude -p` with your `claude` login, on the model `model`, with those tools as the only ones it may
-use. The first turn of a run of `opr` starts a conversation and later turns continue it, so the agent
-remembers what it already told a session.
+use. Every turn continues one conversation, also after `opr` restarts, so the agent remembers what it
+already told a session. Its id is saved in `opr`'s state directory, in a file named after
+`operator-provider`; delete that file to start the next turn in a new conversation.
 
 What it does on its own:
 

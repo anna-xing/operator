@@ -53,16 +53,21 @@ func installFakeShell(t *testing.T, outcomes ...outcome) *fakeShell {
 	return fake
 }
 
-func newProvider() *provider {
-	return &provider{settings: operator.ProviderSettings{
+func newProvider(t *testing.T) *provider {
+	t.Helper()
+	return newProviderSavingTo(filepath.Join(t.TempDir(), "operator-provider.json"))
+}
+
+func newProviderSavingTo(statePath string) *provider {
+	return newClaudeProvider(operator.ProviderSettings{
 		Model: "sonnet", Instructions: func() (string, error) { return "Watch the pull requests.", nil },
-		ToolServerURL: "http://127.0.0.1:7341/mcp",
-	}}
+		ToolServerURL: "http://127.0.0.1:7341/mcp", StatePath: statePath,
+	})
 }
 
 func TestWakePassesEffortOnlyWhenOneIsSet(t *testing.T) {
 	fake := installFakeShell(t)
-	without, with := newProvider(), newProvider()
+	without, with := newProvider(t), newProvider(t)
 	with.settings.Effort = "xhigh"
 
 	without.Wake(context.Background(), "prompt")
@@ -79,7 +84,7 @@ func TestWakePassesEffortOnlyWhenOneIsSet(t *testing.T) {
 
 func TestWakeAsksForTheInstructionsOnEveryTurnAndFailsWhenTheyCannotBeRead(t *testing.T) {
 	fake := installFakeShell(t)
-	provider := newProvider()
+	provider := newProvider(t)
 	text, failure := "first instructions", error(nil)
 	provider.settings.Instructions = func() (string, error) { return text, failure }
 
@@ -102,7 +107,7 @@ const success = `{"type":"result","is_error":false,"result":"Messaged the sessio
 
 func TestFirstWakeStartsAConversationAndLaterOnesResumeIt(t *testing.T) {
 	fake := installFakeShell(t)
-	provider := newProvider()
+	provider := newProvider(t)
 
 	_, firstErr := provider.Wake(context.Background(), "first prompt")
 	_, secondErr := provider.Wake(context.Background(), "second prompt")
@@ -134,7 +139,7 @@ func TestWakeFailsWithoutRunningClaudeWhenThereIsNoCacheDirectory(t *testing.T) 
 	fake := installFakeShell(t)
 	cacheDirectory = func() (string, error) { return "", errors.New("no home directory") }
 
-	_, err := newProvider().Wake(context.Background(), "prompt")
+	_, err := newProvider(t).Wake(context.Background(), "prompt")
 
 	if err == nil || !strings.Contains(err.Error(), "no home directory") || len(fake.commands) != 0 {
 		t.Fatalf("error = %v, commands = %q", err, fake.commands)
@@ -158,7 +163,7 @@ not json at all
 func TestWakeReturnsTheToolCallsInOrderWithTheNamesAndInputsTidied(t *testing.T) {
 	installFakeShell(t, outcome{output: stream})
 
-	reply, err := newProvider().Wake(context.Background(), "prompt")
+	reply, err := newProvider(t).Wake(context.Background(), "prompt")
 
 	expected := []operator.ToolUse{
 		{Name: "list_pull_requests"},
@@ -172,7 +177,7 @@ func TestWakeReturnsTheToolCallsInOrderWithTheNamesAndInputsTidied(t *testing.T)
 func TestWakeFailsWhenTheStreamHasNoResultLine(t *testing.T) {
 	installFakeShell(t, outcome{output: "{\"type\":\"system\",\"subtype\":\"init\"}\n{\"type\":\"assistant\",\"message\":{\"content\":[]}}"})
 
-	_, err := newProvider().Wake(context.Background(), "prompt")
+	_, err := newProvider(t).Wake(context.Background(), "prompt")
 
 	if err == nil || !strings.Contains(err.Error(), "claude printed no result: ") || !strings.Contains(err.Error(), `"subtype":"init"`) {
 		t.Fatalf("error = %v", err)
@@ -182,7 +187,7 @@ func TestWakeFailsWhenTheStreamHasNoResultLine(t *testing.T) {
 func TestWakeFailsWithTheResultOfATurnThatReportsAnError(t *testing.T) {
 	installFakeShell(t, outcome{output: `{"type":"result","is_error":true,"result":"Credit balance is too low"}`})
 
-	_, err := newProvider().Wake(context.Background(), "prompt")
+	_, err := newProvider(t).Wake(context.Background(), "prompt")
 
 	if err == nil || err.Error() != "Credit balance is too low" {
 		t.Fatalf("error = %v", err)
@@ -192,7 +197,7 @@ func TestWakeFailsWithTheResultOfATurnThatReportsAnError(t *testing.T) {
 func TestWakeFailsWhenClaudePrintsSomethingThatIsNotAResult(t *testing.T) {
 	installFakeShell(t, outcome{output: "not json\nsecond line"})
 
-	_, err := newProvider().Wake(context.Background(), "prompt")
+	_, err := newProvider(t).Wake(context.Background(), "prompt")
 
 	if err == nil || !strings.Contains(err.Error(), "claude printed no result: not json") || strings.Contains(err.Error(), "second line") {
 		t.Fatalf("error = %v", err)
@@ -202,7 +207,7 @@ func TestWakeFailsWhenClaudePrintsSomethingThatIsNotAResult(t *testing.T) {
 func TestWakeFailsWithWhatClaudeSaidWhenItExitsWithAnError(t *testing.T) {
 	installFakeShell(t, outcome{err: errors.New("Not logged in")})
 
-	_, err := newProvider().Wake(context.Background(), "prompt")
+	_, err := newProvider(t).Wake(context.Background(), "prompt")
 
 	if err == nil || err.Error() != "Not logged in" {
 		t.Fatalf("error = %v", err)
@@ -211,7 +216,7 @@ func TestWakeFailsWithWhatClaudeSaidWhenItExitsWithAnError(t *testing.T) {
 
 func TestFailedTurnKeepsTheConversationForTheNextWake(t *testing.T) {
 	fake := installFakeShell(t, outcome{output: success}, outcome{err: errors.New("network unreachable")})
-	provider := newProvider()
+	provider := newProvider(t)
 
 	provider.Wake(context.Background(), "first")
 	provider.Wake(context.Background(), "second, which fails")
@@ -224,10 +229,22 @@ func TestFailedTurnKeepsTheConversationForTheNextWake(t *testing.T) {
 	}
 }
 
+func TestWakeAfterARestartResumesTheConversationStartedBeforeIt(t *testing.T) {
+	fake := installFakeShell(t)
+	statePath := filepath.Join(t.TempDir(), "operator-provider.json")
+	newProviderSavingTo(statePath).Wake(context.Background(), "before the restart")
+
+	newProviderSavingTo(statePath).Wake(context.Background(), "after the restart")
+
+	if len(fake.commands) != 2 || fake.commands[1][2] != "--resume" || fake.commands[1][3] != fake.commands[0][3] {
+		t.Fatalf("commands = %q", fake.commands)
+	}
+}
+
 func TestWakeStartsANewConversationWhenResumingFindsNone(t *testing.T) {
 	fake := installFakeShell(t, outcome{err: errors.New("fetch failed")},
 		outcome{err: errors.New("No conversation found with session ID: session-1")}, outcome{output: success})
-	provider := newProvider()
+	provider := newProvider(t)
 
 	provider.Wake(context.Background(), "first, which fails before anything is saved")
 	reply, err := provider.Wake(context.Background(), "second")

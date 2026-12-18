@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/ghmeier/operator/internal/plugin"
 	"github.com/ghmeier/operator/internal/shell"
 	"github.com/ghmeier/operator/internal/ui"
 	"github.com/ghmeier/operator/plugins/operator"
@@ -19,8 +20,12 @@ import (
 
 func init() {
 	operator.RegisterProvider("claude", func(settings operator.ProviderSettings) (operator.Provider, error) {
-		return &provider{settings: settings}, nil
+		return newClaudeProvider(settings), nil
 	})
+}
+
+func newClaudeProvider(settings operator.ProviderSettings) *provider {
+	return &provider{settings: settings, sessionID: savedSessionID(settings.StatePath)}
 }
 
 var cacheDirectory = os.UserCacheDir
@@ -51,7 +56,24 @@ func (provider *provider) Wake(ctx context.Context, prompt string) (operator.Rep
 		}
 	}
 	provider.sessionID = newSessionID()
+	_ = plugin.WriteStateFile(provider.settings.StatePath, sessionDocument{SessionID: provider.sessionID})
 	return provider.run(ctx, prompt, "--session-id")
+}
+
+type sessionDocument struct {
+	SessionID string `json:"session_id"`
+}
+
+func savedSessionID(path string) string {
+	text, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	var document sessionDocument
+	if json.Unmarshal(text, &document) != nil {
+		return ""
+	}
+	return document.SessionID
 }
 
 // claude looks a conversation up by its working directory, so every turn runs in the same one.

@@ -6,6 +6,8 @@ import (
 	"github.com/ghmeier/operator/internal/registry"
 )
 
+const providerStateKind = "operator-provider"
+
 type Provider interface {
 	Wake(ctx context.Context, prompt string) (Reply, error)
 }
@@ -26,6 +28,7 @@ type ProviderSettings struct {
 	Effort        string
 	Instructions  func() (string, error)
 	ToolServerURL string
+	StatePath     string
 }
 
 type ProviderFactory func(settings ProviderSettings) (Provider, error)

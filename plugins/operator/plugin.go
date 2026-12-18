@@ -45,9 +45,14 @@ func (*operatorPlugin) Setup(host *plugin.Host) error {
 	if host.ToolServerURL() == "" {
 		return fmt.Errorf("[%s] needs [mcp] address, because the operator agent reads the board through opr's tools", pluginName)
 	}
+	providerStatePath, err := host.StatePath(providerStateKind)
+	if err != nil {
+		return fmt.Errorf("[%s] the agent's conversation has nowhere to be saved: %w", pluginName, err)
+	}
 	provider, err := newProvider(loaded.providerName, ProviderSettings{
 		Model: loaded.model, Effort: loaded.effort, ToolServerURL: host.ToolServerURL(),
 		Instructions: func() (string, error) { return instructionsFor(loaded) },
+		StatePath:    providerStatePath,
 	})
 	if err != nil {
 		return err
