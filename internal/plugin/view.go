@@ -105,7 +105,17 @@ func (m *Model) help() string {
 	if len(m.tabs[m.currentTab()].boards) > 1 {
 		keysAndLabels = append(keysAndLabels, "←/→", "section")
 	}
-	return ui.HelpLine(slices.Concat(keysAndLabels, []string{"r", "refresh"}, m.tabHelp(), []string{"q", "quit"})...)
+	return m.helpLine(slices.Concat(keysAndLabels, []string{"r", "refresh"}, m.tabHelp(), []string{"q", "quit"})...)
+}
+
+func (m *Model) helpLine(keysAndLabels ...string) string {
+	var shown []string
+	for pair := range slices.Chunk(keysAndLabels, 2) {
+		if !slices.Contains(m.hiddenHelp, pair[0]) {
+			shown = append(shown, pair...)
+		}
+	}
+	return ui.HelpLine(shown...)
 }
 
 const maxNumberedTabs = 9
@@ -174,7 +184,7 @@ func (m *Model) screenHelp(screen Screen) string {
 	if m.asking() {
 		return ""
 	}
-	return ui.HelpLine(slices.Concat(screen.Help(), m.tabHelp(), []string{"esc", "back"})...)
+	return m.helpLine(slices.Concat(screen.Help(), m.tabHelp(), []string{"esc", "back"})...)
 }
 
 func (m *Model) paneScreenHelp(screen Screen) string {
@@ -190,7 +200,7 @@ func (m *Model) paneScreenHelp(screen Screen) string {
 	if !typing {
 		keys = slices.Concat(keys, []string{"q", "quit"})
 	}
-	return ui.HelpLine(keys...)
+	return m.helpLine(keys...)
 }
 
 func fitLines(text string, width, height int) []string {
