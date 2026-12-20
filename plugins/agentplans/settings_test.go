@@ -20,6 +20,10 @@ func checkoutIn(t *testing.T, parent, name string) string {
 	return path
 }
 
+func aplCheckout(path string) checkout {
+	return checkout{name: "storefront", path: path, source: aplSource()}
+}
+
 func loadSettingsFor(t *testing.T, repositories ...string) (settings, error) {
 	t.Helper()
 	quoted := make([]string, len(repositories))

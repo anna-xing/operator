@@ -6,7 +6,6 @@ import (
 	"unicode"
 
 	"github.com/ghmeier/operator/internal/plugin"
-	"github.com/ghmeier/operator/internal/shell"
 )
 
 const statusKey = "s"
@@ -50,10 +49,10 @@ func (settings settings) setStatus(row Row, status string) plugin.Effect {
 	return plugin.Effect{
 		Notice: "Setting " + row.Doc.File + " to " + status + "…",
 		Command: func() error {
-			_, err := shell.RunIn(documentCheckout.path, "apl", "set", row.Doc.File, "--status", status)
+			_, err := documentCheckout.run("set", row.Doc.File, "--status", status)
 			documentCheckout.forgetDocs()
 			if err != nil && strings.Contains(err.Error(), "unknown command") {
-				return errors.New("changing a status needs apl " + minimumStatusVersion.String() + " or later")
+				return errors.New(documentCheckout.source.statusRefusal)
 			}
 			return err
 		},

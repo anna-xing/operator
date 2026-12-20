@@ -1,6 +1,7 @@
 package agentsessions
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strings"
@@ -25,7 +26,14 @@ type fakeProvider struct {
 	sent     []sentMessage
 	sendErr  error
 	settings ProviderSettings
+	remote   bool
+
+	conversation []ChatUpdate
+	watchErr     error
+	watchContext context.Context
 }
+
+func (provider *fakeProvider) ReachesToolServer() bool { return !provider.remote }
 
 type sentMessage struct {
 	session Session
@@ -69,6 +77,7 @@ type boardFixture struct {
 	now           func() time.Time
 	cloneRoot     string
 	windowCommand []string
+	chat          bool
 	signIn        pullrequests.PullRequest
 	tidy          pullrequests.PullRequest
 	planSettings  string
@@ -142,6 +151,9 @@ func (fixture boardFixture) host(t *testing.T, provider *fakeProvider, others ..
 			quoted[index] = fmt.Sprintf("%q", argument)
 		}
 		text = strings.Replace(text, "provider = \"fake\"\n", "provider = \"fake\"\nwindow_command = ["+strings.Join(quoted, ", ")+"]\n", 1)
+	}
+	if fixture.chat {
+		text = strings.Replace(text, "provider = \"fake\"\n", "provider = \"fake\"\nchat = true\n", 1)
 	}
 	if fixture.planSettings != "" {
 		text += fixture.planSettings

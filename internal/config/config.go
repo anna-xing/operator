@@ -127,6 +127,19 @@ func ResolveInDirectory(path, directory string) (string, error) {
 	return expanded, nil
 }
 
+func ResolveCommand(command []string, resolvePath func(path string) (string, error)) ([]string, error) {
+	resolved := slices.Clone(command)
+	if len(resolved) == 0 || !strings.Contains(resolved[0], "/") {
+		return resolved, nil
+	}
+	program, err := resolvePath(resolved[0])
+	if err != nil {
+		return nil, fmt.Errorf("cannot resolve %q: %w", resolved[0], err)
+	}
+	resolved[0] = program
+	return resolved, nil
+}
+
 func Load(path string) (*File, error) {
 	text, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -381,6 +394,9 @@ repositories = ["your-organization/your-repository"]
 # must contain a .apl directory, and no two may share a directory name. A leading ~ is your home
 # directory, and a relative path is from the directory of this file.
 # repositories = ["~/git/your-repository"]
+# A program of your own that lists the documents in place of apl. The repositories then need no .apl
+# directory. The README describes what the program must do. Default ["apl"].
+# command = ["~/bin/agents", "docs"]
 # Where account names come from. Commit authors on the docs branch are turned into the accounts
 # the pull request board shows; an author the provider cannot match shows the name git records.
 # Only "github" is supported today; it uses the login of gh. Default "github".
@@ -389,8 +405,10 @@ repositories = ["your-organization/your-repository"]
 # Only read when "agent_sessions" is in the plugins list above. Adds a 🤖 mark to the State column of
 # the pull request board, and the "c" key, which writes a message in your editor and sends it to the session.
 # [agent_sessions]
-# Where sessions come from. Only "claude" is supported today; it uses the login of claude.
+# Where sessions come from: "claude", which uses the login of claude, or "external", which runs command.
 # provider = "claude"
+# With "external", the program that lists sessions and sends messages; the README describes what it must do.
+# command = ["~/bin/agents"]
 # Model that relays each message to a session. A small model keeps a send to a few seconds.
 # relay_model = "haiku"
 # The command that opens a new terminal window or tab for a session that the start_session tool starts.
@@ -399,6 +417,11 @@ repositories = ["your-organization/your-repository"]
 # session ends; operator stops it after two minutes. Leave it out to turn start_session off. For a kitty
 # tab (needs remote control on in kitty.conf; see the README):
 # window_command = ["kitty", "@", "launch", "--type=tab", "--cwd={directory}", "/bin/zsh", "-lic", "exec \"$@\"", "zsh"]
+# With provider "external", make "c" open a live chat with the session instead of your editor. Default false.
+# chat = false
+# What marks a pull request or document that has a session. Empty leaves only the ⚡ of a busy session and
+# the ❗ of one that waits for you. Default "🤖".
+# mark = "🤖"
 
 # Only read when "operator" is in the plugins list above. Needs [mcp] address above, because the
 # operator agent reads the board through opr's tools. It wakes an agent when a pull request's CI fails, a

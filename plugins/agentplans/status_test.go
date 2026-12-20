@@ -54,7 +54,7 @@ func TestRowStatusesComeFromAplTypesForTheDocumentsType(t *testing.T) {
 		doc{file: "handoff/h.md", kind: "handoff", updated: "2026-11-11"},
 		doc{file: "note/n.md", kind: "note", updated: "2026-11-10"})
 
-	rows, err := checkout{name: "storefront", path: path}.rows(nil)
+	rows, err := aplCheckout(path).rows(nil)
 
 	if err != nil {
 		t.Fatal(err)
@@ -74,7 +74,7 @@ func TestLoadStillListsDocumentsWhenAplTypesCannotBeRead(t *testing.T) {
 	apl.types = []byte("not json")
 	path := apl.newCheckout(t, "storefront", activePlan())
 
-	rows, err := checkout{name: "storefront", path: path}.rows(nil)
+	rows, err := aplCheckout(path).rows(nil)
 
 	if err != nil || len(rows) != 1 || len(rows[0].Statuses) != 0 {
 		t.Fatalf("rows = %v, error = %v", rows, err)

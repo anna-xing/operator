@@ -132,7 +132,9 @@ func (provider provider) describe(entry agent) (agentsessions.Session, string) {
 	if scan, err := scanTranscript(provider.cache, entry.SessionID); err == nil {
 		session.Branch = scan.branch
 		session.PullRequests = scan.pullRequests
-		session.Documents = scan.documents
+		for _, file := range scan.documents {
+			session.Documents = append(session.Documents, agentsessions.DocumentReference{File: file})
+		}
 		if !scan.lastActive.IsZero() {
 			session.LastActive = scan.lastActive
 		}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/ghmeier/operator/internal/origin"
 	"github.com/ghmeier/operator/internal/shell"
 	"github.com/ghmeier/operator/plugins/agentplans"
 	"github.com/ghmeier/operator/plugins/pullrequests"
@@ -68,7 +69,7 @@ func (provider) PullRequests(directory string, links []agentplans.Link) (map[age
 	if len(asked) == 0 {
 		return found, nil
 	}
-	repository, err := repositoryOf(directory)
+	repository, err := origin.Repository(directory)
 	if err != nil {
 		return nil, err
 	}

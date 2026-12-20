@@ -15,6 +15,7 @@ const defaultProviderName = "github"
 type checkout struct {
 	name   string
 	path   string
+	source source
 	types  *typesCache
 	recent *recentDocs
 }
@@ -31,6 +32,7 @@ type settings struct {
 func loadSettings(decodeSection func(name string, target any) error, resolvePath func(path string) (string, error)) (settings, error) {
 	var section struct {
 		Repositories []string `toml:"repositories"`
+		Command      []string `toml:"command"`
 		Provider     string   `toml:"provider"`
 	}
 	if err := decodeSection(pluginName, &section); err != nil {
@@ -40,13 +42,17 @@ func loadSettings(decodeSection func(name string, target any) error, resolvePath
 		return settings{}, fmt.Errorf("[%s] repositories must list at least one local checkout", pluginName)
 	}
 	loaded := settings{providerName: cmp.Or(section.Provider, defaultProviderName)}
+	documents, err := sourceFrom(section.Command, resolvePath)
+	if err != nil {
+		return settings{}, err
+	}
 	for _, configured := range section.Repositories {
 		path, err := resolvePath(configured)
 		if err != nil {
 			return settings{}, fmt.Errorf("[%s] repositories: cannot resolve %q: %w", pluginName, configured, err)
 		}
-		if _, err := os.Stat(filepath.Join(path, ".apl")); err != nil {
-			return settings{}, fmt.Errorf("[%s] repositories: %q has no .apl directory (%v)", pluginName, configured, err)
+		if _, err := os.Stat(filepath.Join(path, documents.directory)); err != nil {
+			return settings{}, fmt.Errorf("[%s] repositories: %q has no documents directory (%v)", pluginName, configured, err)
 		}
 		name := filepath.Base(path)
 		for _, earlier := range loaded.checkouts {
@@ -54,7 +60,7 @@ func loadSettings(decodeSection func(name string, target any) error, resolvePath
 				return settings{}, fmt.Errorf("[%s] repositories: %q and %q are both named %q, and the name is how a repository is told apart", pluginName, earlier.path, path, name)
 			}
 		}
-		loaded.checkouts = append(loaded.checkouts, checkout{name: name, path: path, types: &typesCache{}, recent: &recentDocs{}})
+		loaded.checkouts = append(loaded.checkouts, checkout{name: name, path: path, source: documents, types: &typesCache{}, recent: &recentDocs{}})
 	}
 	return loaded, nil
 }

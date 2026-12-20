@@ -3,11 +3,11 @@ package github
 import (
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
 
+	"github.com/ghmeier/operator/internal/origin"
 	"github.com/ghmeier/operator/internal/shell"
 	"github.com/ghmeier/operator/plugins/agentplans"
 )
@@ -20,21 +20,6 @@ func init() {
 
 type provider struct{}
 
-var remoteAddress = regexp.MustCompile(`^(?:git@github\.com:|ssh://git@github\.com/|https://github\.com/)([^/]+)/([^/]+?)(?:\.git)?/?$`)
-
-func repositoryOf(directory string) (string, error) {
-	output, err := shell.RunIn(directory, "git", "remote", "get-url", "origin")
-	if err != nil {
-		return "", fmt.Errorf("cannot read the origin remote: %w", err)
-	}
-	remote := strings.TrimSpace(string(output))
-	match := remoteAddress.FindStringSubmatch(remote)
-	if match == nil {
-		return "", fmt.Errorf("the origin remote %q is not a repository on github.com", remote)
-	}
-	return match[1] + "/" + match[2], nil
-}
-
 // GitHub answers 404 or 422 for a commit it does not have, such as one never pushed; gh puts the status only in its message.
 func isNoSuchCommit(err error) bool {
 	message := err.Error()
@@ -42,7 +27,7 @@ func isNoSuchCommit(err error) bool {
 }
 
 func (provider) Logins(directory string, commitByEmail map[string]string) (map[string]string, error) {
-	repository, err := repositoryOf(directory)
+	repository, err := origin.Repository(directory)
 	if err != nil {
 		return nil, err
 	}

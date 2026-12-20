@@ -2,6 +2,7 @@ package agentsessions
 
 import (
 	"flag"
+	"fmt"
 	"time"
 
 	"github.com/ghmeier/operator/internal/plugin"
@@ -42,18 +43,26 @@ func windowCommandCheck(windowCommand []string) plugin.Check {
 func (*agentSessionsPlugin) Flags(*flag.FlagSet) {}
 
 func (sessions *agentSessionsPlugin) Setup(host *plugin.Host) error {
-	settings, err := loadSettings(host.Section)
+	settings, err := loadSettings(host.Section, host.ResolvePath)
 	if err != nil {
 		return err
 	}
-	provider, err := newProvider(settings.providerName, ProviderSettings{RelayModel: settings.relayModel, ToolServerURL: host.ToolServerURL()})
+	provider, err := newProvider(settings.providerName, ProviderSettings{Command: settings.command, RelayModel: settings.relayModel, ToolServerURL: host.ToolServerURL()})
 	if err != nil {
 		return err
 	}
 	host.AddChecksOf(provider)
-	if host.ToolServerURL() != "" {
+	chat, canChat := provider.(chatProvider)
+	if settings.chat && !canChat {
+		return fmt.Errorf("[%s] the provider cannot follow a conversation; leave out chat", pluginName)
+	}
+	answersByTool := reachesToolServer(provider)
+	if host.ToolServerURL() != "" && answersByTool {
 		provider = replyLineProvider{Provider: provider}
 	}
+	provider = watchReplies(provider, host.Publish, sessions.now())
+	starter := newSessionStarter(provider, settings.windowCommand, sessions.now)
+	starter.answersByTool = answersByTool
 	for _, tool := range tools(host, provider) {
 		host.AddTool(tool)
 	}
@@ -61,17 +70,24 @@ func (sessions *agentSessionsPlugin) Setup(host *plugin.Host) error {
 		if len(settings.windowCommand) > 0 {
 			host.AddCheck(windowCommandCheck(settings.windowCommand))
 		}
-		host.AddTool(newSessionStarter(provider, settings.windowCommand, sessions.now).tool())
+		host.AddTool(starter.tool())
+	}
+	addActions := func(boardName, openKey string, topicOf func(row plugin.Row) topic) {
+		if settings.chat {
+			host.AddAction(boardName, chatAction(provider, chat, topicOf))
+		} else {
+			host.AddAction(boardName, messageAction(provider, topicOf))
+		}
+		host.AddAction(boardName, commentAction(provider))
+		host.AddAction(boardName, openAction(openKey))
 	}
 	if host.Enabled(pullrequests.BoardName) {
-		host.AddColumn(pullrequests.BoardName, pullRequestColumn(provider))
-		host.AddAction(pullrequests.BoardName, pullRequestMessageAction(provider))
-		host.AddAction(pullrequests.BoardName, commentAction(provider))
+		host.AddColumn(pullrequests.BoardName, pullRequestColumn(provider, settings.mark))
+		addActions(pullrequests.BoardName, "s", pullRequestTopic)
 	}
 	if host.Enabled(agentplans.BoardName) {
-		host.AddColumn(agentplans.BoardName, planColumn(provider))
-		host.AddAction(agentplans.BoardName, planMessageAction(provider))
-		host.AddAction(agentplans.BoardName, commentAction(provider))
+		host.AddColumn(agentplans.BoardName, planColumn(provider, settings.mark))
+		addActions(agentplans.BoardName, "o", documentTopic)
 	}
 	return nil
 }

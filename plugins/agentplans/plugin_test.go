@@ -144,6 +144,9 @@ func installFakeApl(t *testing.T, missing bool) *fakeApl {
 		if missing {
 			return nil, fmt.Errorf("start apl: %w", exec.ErrNotFound)
 		}
+		if arguments[0] == "agents" {
+			arguments = arguments[1:]
+		}
 		switch {
 		case arguments[0] == "git":
 			return []byte(apl.gitLog), apl.gitError
