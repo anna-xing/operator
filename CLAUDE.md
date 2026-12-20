@@ -50,7 +50,7 @@ plugins/events                 the events plugin: a board of the latest events t
 plugins/operator               the operator plugin: wakes an agent on board events, its loop, and the Provider interface
 plugins/operator/claude        the Claude provider; the only operator package that runs claude
 plugins/tickets                the example plugin from the guide; ships disabled, built from main.go
-docs                           the guide to writing a plugin; its code blocks are plugins/tickets
+docs                           the guide to writing a plugin, whose code blocks are plugins/tickets, and the guide to connecting an agent, with its example program
 ```
 
 A plugin is a package that registers itself from `init()` and is switched on by the
@@ -88,7 +88,8 @@ A provider is a data source behind a plugin. The pull request plugin only talks 
 `Provider` interface, and a provider registers with the plugin that consumes it.
 
 Agent sessions and agent plans can each come from a program the user names, which is how `opr` works with
-agents it knows nothing about. The README describes what each program must print.
+agents it knows nothing about. The README describes what each program must print, and
+`docs/connecting-an-agent.md` explains how to write one.
 
 | Table | Default source | The user's own program |
 | --- | --- | --- |
