@@ -111,3 +111,25 @@ func TestDiffViewSpaceAndBPageTheLineCursorLikePageDownAndUp(t *testing.T) {
 		}
 	}
 }
+
+func TestDiffViewsTakeCharactersThatArriveTogetherAsSeparateKeys(t *testing.T) {
+	changeSet := func() *plugin.Model {
+		return openedChangeSet(t, addedLineDiff("one.py", "a")+addedLineDiff("two.py", "b"), addedLineDiff("three.py", "c")).model
+	}
+	diff := func() *plugin.Model {
+		model := loadedBoard(t)
+		press(t, model, "enter")
+		return model
+	}
+	for name, open := range map[string]func() *plugin.Model{"diff": diff, "change set": changeSet} {
+		together, apart := open(), open()
+		before := view(together)
+
+		press(t, together, "jj")
+		press(t, apart, "j", "j")
+
+		if view(together) == before || view(together) != view(apart) {
+			t.Fatalf("%s: keys that arrive together differ from keys that arrive apart:\n%s\nversus\n%s", name, view(together), view(apart))
+		}
+	}
+}
