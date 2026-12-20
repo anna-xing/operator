@@ -56,7 +56,7 @@ func TestDescriptionShowsBeforeTheCommentsHaveArrived(t *testing.T) {
 func TestDescriptionHeaderShowsTheStateMarksOfTheBoardOnceTheyHaveLoaded(t *testing.T) {
 	provider := newFakeProvider()
 	selected := provider.pullRequest(1)
-	marks := rowFor(selected).stateMarks(testReviewTeam, provider.ciStates[selected.URL])
+	marks := rowFor(selected).stateMarks(testReviewTeam, CIStatus{State: provider.ciStates[selected.URL]})
 
 	model := loadedBoardWith(t, provider)
 	press(t, model, "p")

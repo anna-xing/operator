@@ -2,6 +2,7 @@ package github
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/ghmeier/operator/plugins/pullrequests"
@@ -32,5 +33,50 @@ func TestCIStatesLeaveOutTheIgnoredStatuses(t *testing.T) {
 		if err != nil || states["first"] != example.expected {
 			t.Errorf("%s: state = %v, err = %v, expected %v", example.name, states["first"], err, example.expected)
 		}
+	}
+}
+
+func mergeStateResponse(states map[int]string) string {
+	var fields strings.Builder
+	for number, state := range states {
+		fmt.Fprintf(&fields, `, "pullRequest%d": {"number": %d, "mergeStateStatus": %q}`, number, number, state)
+	}
+	return `{"data": {"repository": {"defaultBranchRef": {"name": "main"}` + fields.String() + `}}}`
+}
+
+func pullRequestInto(base string, number int) pullrequests.PullRequest {
+	return pullrequests.PullRequest{Number: number, URL: fmt.Sprint(number), BaseBranch: base}
+}
+
+func TestReadyToMergeFollowsTheMergeStateOfPullRequestsIntoTheDefaultBranch(t *testing.T) {
+	stubShell(t, mergeStateResponse(map[int]string{1: "CLEAN", 2: "UNSTABLE", 3: "BLOCKED", 4: "CLEAN"}))
+
+	ready, err := providerFor(storefront).ReadyToMerge(storefront, []pullrequests.PullRequest{
+		pullRequestInto("main", 1), pullRequestInto("main", 2), pullRequestInto("main", 3), pullRequestInto("feature", 4),
+	})
+
+	if err != nil || !ready["1"] || !ready["2"] || ready["3"] || ready["4"] {
+		t.Fatalf("ready = %v, err = %v", ready, err)
+	}
+}
+
+func TestReadyToMergeAsksAgainOnlyForPullRequestsWhoseStateIsUnknown(t *testing.T) {
+	original := mergeStateRetryDelay
+	mergeStateRetryDelay = 0
+	t.Cleanup(func() { mergeStateRetryDelay = original })
+	answers := []string{mergeStateResponse(map[int]string{1: "CLEAN", 2: "UNKNOWN"}), mergeStateResponse(map[int]string{2: "CLEAN"})}
+	asked := 0
+	stub := stubShellWith(t, func([]string) ([]byte, error) {
+		asked++
+		return []byte(answers[asked-1]), nil
+	})
+
+	ready, err := providerFor(storefront).ReadyToMerge(storefront, []pullrequests.PullRequest{pullRequestInto("main", 1), pullRequestInto("main", 2)})
+
+	if err != nil || !ready["1"] || !ready["2"] {
+		t.Fatalf("ready = %v, err = %v", ready, err)
+	}
+	if again := stub.commands[1][4]; strings.Contains(again, "number: 1)") || !strings.Contains(again, "number: 2)") {
+		t.Fatalf("second query = %s", again)
 	}
 }

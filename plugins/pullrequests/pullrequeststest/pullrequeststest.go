@@ -81,6 +81,10 @@ func (provider *Provider) LineCounts(pullrequests.Repository) (map[string]pullre
 	return nil, nil
 }
 
+func (provider *Provider) ReadyToMerge(pullrequests.Repository, []pullrequests.PullRequest) (map[string]bool, error) {
+	return nil, nil
+}
+
 func (provider *Provider) CIStates(pullrequests.Repository) (map[string]pullrequests.CIState, error) {
 	return nil, nil
 }

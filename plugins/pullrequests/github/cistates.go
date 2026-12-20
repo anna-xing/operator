@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/ghmeier/operator/internal/shell"
 	"github.com/ghmeier/operator/plugins/pullrequests"
@@ -115,4 +116,72 @@ func (commit commitNode) ciStateWithout(ignored []string) pullrequests.CIState {
 		}
 	}
 	return combined
+}
+
+const mergeStateAttempts = 5
+
+var mergeStateRetryDelay = time.Second
+
+// GitHub works out a merge state only once it is asked for, and answers UNKNOWN until it has.
+func (github *provider) ReadyToMerge(source pullrequests.Repository, pullRequests []pullrequests.PullRequest) (map[string]bool, error) {
+	ready := map[string]bool{}
+	unanswered := pullRequests
+	for attempt := range mergeStateAttempts {
+		if attempt > 0 {
+			time.Sleep(mergeStateRetryDelay)
+		}
+		states, defaultBranch, err := mergeStates(source, unanswered)
+		if err != nil {
+			return nil, err
+		}
+		var stillUnknown []pullrequests.PullRequest
+		for _, pr := range unanswered {
+			switch states[pr.Number] {
+			case "UNKNOWN":
+				stillUnknown = append(stillUnknown, pr)
+			case "CLEAN", "UNSTABLE", "HAS_HOOKS":
+				ready[pr.URL] = pr.BaseBranch == defaultBranch
+			}
+		}
+		if len(stillUnknown) == 0 {
+			break
+		}
+		unanswered = stillUnknown
+	}
+	return ready, nil
+}
+
+func mergeStates(source pullrequests.Repository, pullRequests []pullrequests.PullRequest) (states map[int]string, defaultBranch string, err error) {
+	var selections strings.Builder
+	for _, pr := range pullRequests {
+		fmt.Fprintf(&selections, " pullRequest%d: pullRequest(number: %d) { number mergeStateStatus }", pr.Number, pr.Number)
+	}
+	query := "query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { defaultBranchRef { name }" + selections.String() + " } }"
+	output, err := shell.Run("gh", "api", "graphql", "-f", "query="+query, "-f", "owner="+source.Owner, "-f", "name="+source.Name)
+	if err != nil {
+		return nil, "", err
+	}
+	var response struct {
+		Data struct {
+			Repository map[string]*struct {
+				Name             string
+				Number           int
+				MergeStateStatus string
+			}
+		}
+	}
+	if err := json.Unmarshal(output, &response); err != nil {
+		return nil, "", err
+	}
+	states = map[int]string{}
+	for field, node := range response.Data.Repository {
+		switch {
+		case node == nil:
+		case field == "defaultBranchRef":
+			defaultBranch = node.Name
+		default:
+			states[node.Number] = node.MergeStateStatus
+		}
+	}
+	return states, defaultBranch, nil
 }

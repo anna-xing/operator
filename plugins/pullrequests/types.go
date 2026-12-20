@@ -32,6 +32,11 @@ const (
 	ReviewDecisionChangesRequested
 )
 
+type CIStatus struct {
+	State        CIState
+	ReadyToMerge bool
+}
+
 type LineCount struct {
 	Additions int
 	Deletions int

@@ -95,7 +95,7 @@ func TestCIStateChangesReportsFailingAndPassingOnly(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			events := ciStateChanges(row, test.previous, test.current)
+			events := ciStateChanges(row, CIStatus{State: test.previous}, CIStatus{State: test.current})
 
 			if kinds := eventKinds(events); !slices.Equal(kinds, test.expected) {
 				t.Fatalf("kinds = %v, expected %v", kinds, test.expected)

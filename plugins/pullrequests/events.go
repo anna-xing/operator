@@ -101,12 +101,12 @@ func reportHowPullRequestsLeft(host *plugin.Host, provider Provider) func(events
 }
 
 func ciStateChanges(row plugin.Row, previous, current any) []plugin.Event {
-	before, _ := previous.(CIState)
-	after, isState := current.(CIState)
-	if !isState || before == after {
+	before, _ := previous.(CIStatus)
+	after, isStatus := current.(CIStatus)
+	if !isStatus || before.State == after.State {
 		return nil
 	}
-	switch after {
+	switch after.State {
 	case CIStateFailing:
 		return []plugin.Event{eventAbout(row.(Row), EventCIFailed, "CI failed")}
 	case CIStatePassing:
