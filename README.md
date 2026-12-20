@@ -73,6 +73,7 @@ path; it will not overwrite an existing file. The file is found at, in order: th
 plugins = ["pull_requests"]        # the plugins to enable, in order; default ["pull_requests"]
 refresh_interval = "3m"            # a Go duration, at least 1s; default 3m
 images = "auto"                    # "auto" or "off"; default "auto"
+hidden_help = ["o", "tab"]         # default []; keys the help line at the bottom leaves out, written as it shows them; they still work
 
 [editor]
 name = "VS Code"                   # shown in the help line; default "VS Code"
