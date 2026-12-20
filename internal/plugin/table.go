@@ -137,7 +137,7 @@ func rowAtLine(heights []int, offset, line int) (int, bool) {
 	return 0, false
 }
 
-func renderTable(columns []Column, rows [][][]ui.Segment, width, selected, offset, lineCount int) string {
+func renderTable(columns []Column, rows [][][]ui.Segment, pending map[int]bool, width, selected, offset, lineCount int) string {
 	widths := columnWidths(columns, rows, width)
 	heights := rowHeights(columns, rows, widths)
 
@@ -152,7 +152,7 @@ func renderTable(columns []Column, rows [][][]ui.Segment, width, selected, offse
 		if heights[rowIndex] > linesLeft && rowIndex > offset {
 			break
 		}
-		rowLines := renderRow(columns, rows[rowIndex], widths, heights[rowIndex], width, rowIndex == selected)
+		rowLines := renderRow(columns, rows[rowIndex], widths, heights[rowIndex], width, rowIndex == selected, pending[rowIndex])
 		rowLines = rowLines[:min(len(rowLines), linesLeft)]
 		lines = append(lines, rowLines...)
 		linesLeft -= len(rowLines)
@@ -160,7 +160,7 @@ func renderTable(columns []Column, rows [][][]ui.Segment, width, selected, offse
 	return strings.Join(lines, "\n")
 }
 
-func renderRow(columns []Column, row [][]ui.Segment, widths []int, height, width int, selected bool) []string {
+func renderRow(columns []Column, row [][]ui.Segment, widths []int, height, width int, selected, pending bool) []string {
 	wrapped := make([][]string, len(columns))
 	for index, column := range columns {
 		wrapped[index] = wrappedLines(column, row[index], widths[index])
@@ -173,14 +173,14 @@ func renderRow(columns []Column, row [][]ui.Segment, widths []int, height, width
 			if lineIndex < len(wrapped[index]) {
 				cell = wrapped[index][lineIndex]
 			}
-			if selected {
+			if selected || pending {
 				cell = ansi.Strip(cell)
 			}
 			cells[index] = ui.Fit(cell, widths[index])
 		}
 		rowLines[lineIndex] = ansi.Truncate(strings.Join(cells, columnGap), width, "…")
-		if selected {
-			rowLines[lineIndex] = ui.SelectedStyle.Render(rowLines[lineIndex])
+		if selected || pending {
+			rowLines[lineIndex] = ui.PlainStyle.Reverse(selected).Faint(pending).Render(rowLines[lineIndex])
 		}
 	}
 	return rowLines

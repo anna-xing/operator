@@ -137,6 +137,7 @@ func (host *Host) Model() *Model {
 			data:           make([]map[string]any, len(spec.Columns)),
 			dataOrigins:    make([]map[string]fetchOrigin, len(spec.Columns)),
 			restoredValues: make([]map[string]bool, len(spec.Columns)),
+			pending:        pendingRows{},
 		}
 		for column := range next.data {
 			next.data[column] = map[string]any{}
@@ -517,6 +518,7 @@ func (m *Model) update(message tea.Msg) tea.Cmd {
 		return tea.Batch(commands...)
 	case rowReloadedMessage:
 		board := m.boards[message.board]
+		delete(board.pending, message.key)
 		if message.generation < board.rowsGeneration {
 			return nil
 		}
@@ -605,9 +607,15 @@ func (m *Model) finishCommand(message commandFinishedMessage) tea.Cmd {
 	board.running--
 	switch {
 	case message.err != nil:
+		if message.refreshRow != nil {
+			delete(board.pending, message.refreshRow.Key())
+		}
 		board.reportFailure("Failed: " + ui.FirstLine(message.err))
 		return nil
 	case message.refresh || message.refreshRow != nil:
+		if message.refreshRow != nil {
+			board.pending.commandFinished(message.refreshRow.Key(), board.loadGeneration+1)
+		}
 		return tea.Batch(m.reloadAfterEffect(message.board, message.refreshRow, false), message.after)
 	}
 	board.reportFinished(message.successNotice)
@@ -623,6 +631,7 @@ func (m *Model) reloadAfterEffect(index int, row Row, keepNotice bool) tea.Cmd {
 
 func (m *Model) applyLoaded(message loadedMessage) []tea.Cmd {
 	board := m.boards[message.board]
+	board.pending.loaded(message.generation)
 	if message.generation < board.rowsGeneration {
 		return nil
 	}
@@ -884,6 +893,9 @@ func (m *Model) execute(asked question) tea.Cmd {
 		commands = append(commands, effect.After)
 	}
 	if effect.Command != nil {
+		if effect.Pending {
+			m.boards[index].pending.commandStarted(effect.RefreshRow.Key())
+		}
 		commands = append(commands, m.startCommand(index, effect.Command,
 			commandFinishedMessage{refresh: effect.Refresh, refreshRow: effect.RefreshRow, after: effect.After, offered: offered}))
 	}

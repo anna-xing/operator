@@ -355,7 +355,7 @@ func TestColumnsBeforeAWholeColumnGiveWayToItInANarrowWindow(t *testing.T) {
 
 	for _, example := range cases {
 		widths := columnWidths(columns, rows, example.width)
-		table := ansi.Strip(renderTable(columns, rows, example.width, -1, 0, 1))
+		table := ansi.Strip(renderTable(columns, rows, nil, example.width, -1, 0, 1))
 
 		if !slices.Equal(widths[:4], example.expected) || !strings.Contains(table, strings.Repeat("w", wholeWidth)) {
 			t.Errorf("%s: widths = %v, expected %v, table:\n%s", example.name, widths, example.expected, table)
