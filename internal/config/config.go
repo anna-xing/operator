@@ -55,6 +55,7 @@ type File struct {
 	Editor          Editor
 	MCP             MCP
 	Images          string
+	HiddenHelp      []string
 	Directory       string
 
 	sections map[string]map[string]any
@@ -64,6 +65,7 @@ type rawFile struct {
 	Plugins         []string `toml:"plugins"`
 	RefreshInterval string   `toml:"refresh_interval"`
 	Images          string   `toml:"images"`
+	HiddenHelp      []string `toml:"hidden_help"`
 	Editor          struct {
 		Name        string `toml:"name"`
 		Command     any    `toml:"command"`
@@ -264,6 +266,7 @@ func validate(raw rawFile) (*File, error) {
 	}
 	result := &File{
 		Images:          images,
+		HiddenHelp:      raw.HiddenHelp,
 		MCP:             MCP{Address: raw.MCP.Address},
 		Plugins:         raw.Plugins,
 		RefreshInterval: defaultRefreshInterval,
@@ -304,6 +307,9 @@ refresh_interval = "3m"
 # every image as its alt text and address. Only images from GitHub attachments and local
 # documents are ever fetched. Default "auto".
 images = "auto"
+
+# Keys the help line at the bottom leaves out, written as it shows them. They still work.
+# hidden_help = ["o", "tab"]
 
 # Where operator serves its tools to Claude Code and other agents, on this machine only. Default "", off.
 # The host must be 127.0.0.1, ::1, or localhost, with a port. Add it to Claude Code with:

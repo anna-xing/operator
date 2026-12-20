@@ -123,10 +123,11 @@ type Model struct {
 	shutdowns       []func()
 	serving         bool
 	toolNotice      string
+	hiddenHelp      []string
 }
 
 func (host *Host) Model() *Model {
-	model := &Model{refreshInterval: host.file.RefreshInterval, now: time.Now, width: 120, height: 30, textCommand: host.file.Editor.TextCommand, events: host.events, tools: newToolHub(host), shutdowns: host.shutdowns}
+	model := &Model{refreshInterval: host.file.RefreshInterval, now: time.Now, width: 120, height: 30, textCommand: host.file.Editor.TextCommand, hiddenHelp: host.file.HiddenHelp, events: host.events, tools: newToolHub(host), shutdowns: host.shutdowns}
 	for index, spec := range host.boards {
 		next := &boardState{
 			model:          model,
