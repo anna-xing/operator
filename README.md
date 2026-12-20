@@ -222,6 +222,7 @@ Board keys:
 | `t` | Request review: opens a list of the review team and its members, which you narrow by typing and pick with enter. The team is left out once it is requested, and so are the author and anyone already requested. A draft is marked ready for review first. Hidden when nobody is left to ask |
 | `L` | Add or remove a label: opens a list of the repository's labels and the pull request's own, with the applied ones marked, which you narrow by typing; enter on an unmarked label adds it and on a marked one removes it. Hidden when there are no labels to offer |
 | `m` | Merge now (squash, after a confirmation, key `m`), or enable or disable auto-merge (squash, key `a`). A draft is marked ready for review first |
+| `x` | Close without merging, after a confirmation. The branch is kept |
 | `a` | Review: approve (`a`), request changes (`r`), or comment (`c`), written in your editor. It submits the pending comments you have collected in the diff view, after a confirmation, and the help line shows how many are pending. On your own pull request only a comment review is offered |
 | `f` | Filter by repository, people or bots, and label (a pull request with none has "no label"): `j`/`k` move, `space` toggles, `1` to `9` toggle the first nine options, `b` switches people and bots |
 | `tab` / `shift+tab` | Switch tabs, when plugins add more than one; the tab bar also stays on screen above a diff, a document, or a form, and each tab remembers what it has open |
@@ -232,7 +233,7 @@ Board keys:
 
 Clicking a row selects it, and the mouse wheel moves the cursor. Columns whose values vary in
 length, such as branches, reviewers, and tags, are cut short. The State column is always shown whole: in a
-narrow window the other columns give way to it. A pull request is gray while it is being merged
+narrow window the other columns give way to it. A pull request is gray while it is being merged or closed
 and while it waits in the merge queue.
 
 Copying works the same way everywhere. Drag the mouse over lines of a screen (the diff, description,
@@ -257,6 +258,7 @@ Diff view keys:
 | `t` | Request review from the team or one of its members, as on the board; hidden when nobody is left to ask |
 | `L` | Add or remove a label, as on the board; hidden when there are no labels to offer |
 | `m` | Merge now (squash, after a confirmation, key `m`), or enable or disable auto-merge (squash, key `a`). A draft is marked ready for review first |
+| `x` | Close without merging, after a confirmation. The branch is kept |
 | `a` | Review: approve (`a`), request changes (`r`), or comment (`c`), written in your editor. It submits the pending comments you have collected in the diff view, after a confirmation, and the help line shows how many are pending. On your own pull request only a comment review is offered |
 | `esc` / `q` | Back; asks first when comments are still pending, which stay pending if you go back |
 
@@ -285,6 +287,7 @@ Description view keys:
 | `t` | Request review from the team or one of its members, as on the board; hidden when nobody is left to ask |
 | `L` | Add or remove a label, as on the board; hidden when there are no labels to offer |
 | `m` | Merge now (squash, after a confirmation, key `m`), or enable or disable auto-merge (squash, key `a`). A draft is marked ready for review first |
+| `x` | Close without merging, after a confirmation. The branch is kept |
 | `a` | Review: approve (`a`), request changes (`r`), or comment (`c`), written in your editor. It submits the pending comments you have collected in the diff view, after a confirmation, and the help line shows how many are pending. On your own pull request only a comment review is offered |
 | `esc` | Back |
 
