@@ -23,6 +23,7 @@ type provider struct {
 
 	mutex                 sync.Mutex
 	openPullRequestCounts map[pullrequests.Repository]int
+	conflicts             map[string]bool
 }
 
 func parseRepository(text string) (pullrequests.Repository, bool) {
