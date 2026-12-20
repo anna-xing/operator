@@ -96,7 +96,7 @@ search = "author:@me"              # optional; GitHub search qualifiers that nar
 ignored_statuses = ["approvals"]   # default []; commit statuses the CI marks leave out
 
 [agent_plans]                      # read only when "agent_plans" is in plugins
-repositories = ["~/git/storefront", "~/git/billing"]   # required; checkouts that contain a .apl directory
+repositories = ["~/git/storefront", "~/git/billing"]   # required; checkouts, each with a .apl directory unless command is set
 # command = ["~/bin/agents", "docs"]   # a program that lists the documents in place of apl; default ["apl"]
 provider = "github"                # only "github" is supported; default "github"
 
@@ -295,9 +295,18 @@ Description view keys:
 
 ## Agent plans
 
-The `agent_plans` plugin adds a board of the `apl` documents (plans, research notes, and handoffs)
-in your local checkouts, newest first, with the pull requests of each document, its
-tags, and its author (whoever first added it to the docs branch, read with git from the checkout's
+The `agent_plans` plugin adds a board of the documents (plans, research notes, and handoffs) that your
+agents write. They come from one of two places:
+
+- [`apl`](https://github.com/ghmeier/agent-plan), the default: a command-line tool that keeps documents in
+  a `.apl` directory in each checkout. Install it with `npm i -g @ghmeier/agent-plan@latest`.
+- A program of your own, named by `command`. You then need neither `apl` nor a `.apl` directory; see
+  [Documents from another program](#documents-from-another-program).
+
+This is separate from `[agent_sessions]`, which finds the sessions and has its own `provider` and `command`.
+
+With `apl`, the board lists the documents in your local checkouts, newest first, with the pull requests
+of each document, its tags, and its author (whoever first added it to the docs branch, read with git from the checkout's
 `.apl` directory; blank when git cannot say). The author is shown as the account the pull request
 board shows, which the `github` provider looks up with `gh` from the checkout's `origin` remote,
 once per author until `opr` restarts; an author GitHub cannot match, or any author when the lookup

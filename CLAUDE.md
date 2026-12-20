@@ -40,6 +40,9 @@ internal/registry              the provider registry that each plugin with provi
 plugins/pullrequests           the pull request board, its diff and description screens, and the Provider interface
 plugins/pullrequests/github    the GitHub provider; the only package that runs gh
 plugins/pullrequests/pullrequeststest  a small fake provider for tests of plugins that extend the pull request board
+plugins/agentplans             the agent plans plugin: a board of documents from apl or a configured program, and the Plan column
+plugins/agentsessions          the agent sessions plugin: the session mark, messages, chat, and the Provider interface
+plugins/agentsessions/claude   the Claude Code provider, the default
 plugins/agentsessions/external the external provider: runs the configured program to list, message, and start sessions
 plugins/workflows              the workflow runs plugin: one board per configured section, its run screen, and the Provider interface
 plugins/workflows/github       the GitHub Actions provider; the only other package that runs gh
@@ -83,6 +86,14 @@ package, copy the change into the guide's matching blocks; the test in
 
 A provider is a data source behind a plugin. The pull request plugin only talks to its
 `Provider` interface, and a provider registers with the plugin that consumes it.
+
+Agent sessions and agent plans can each come from a program the user names, which is how `opr` works with
+agents it knows nothing about. The README describes what each program must print.
+
+| Table | Default source | The user's own program |
+| --- | --- | --- |
+| `[agent_sessions]` | `provider = "claude"` | `provider = "external"` and `command` |
+| `[agent_plans]` | `apl`, read from `.apl` | `command`; there is no provider interface, and `plugins/agentplans/source.go` holds what differs |
 
 ### Boundaries to keep
 
@@ -149,7 +160,8 @@ comment, saving a description) while verifying; cover those with tests.
 ## Working here
 
 - Plans, research, and handoffs are written with `apl` (the `agent-plan:apl` skill) into
-  `.apl/`, named `<type>/<YYYY-MM-DD>-<slug>`.
+  `.apl/`, named `<type>/<YYYY-MM-DD>-<slug>`. This is only for planning work on this repository: without
+  `apl` installed, skip it. Building, testing, and running `opr` do not need it.
 - Worktrees are managed with [worktrunk](https://worktrunk.dev): `wt switch --create <branch>`.
 - Larger work follows the `project-lead` skill, which delegates to the `implementer`,
   `refactorer`, and `code-reviewer` agents.
