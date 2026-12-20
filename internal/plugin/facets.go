@@ -91,6 +91,15 @@ func (state facetState) cycle() {
 	state.choose(state.facet.Options[next].Value)
 }
 
+func (state facetState) atDefault() bool {
+	for index, option := range state.facet.Options {
+		if state.selected[option.Value] != (!state.facet.Single || index == 0) {
+			return false
+		}
+	}
+	return true
+}
+
 func (state facetState) mark(option FacetOption) string {
 	if state.selected[option.Value] {
 		return "● " + option.Label
@@ -116,9 +125,11 @@ func (state facetState) summary() string {
 }
 
 func facetSummary(facets []facetState) string {
-	parts := make([]string, len(facets))
-	for index, state := range facets {
-		parts[index] = state.summary()
+	var parts []string
+	for _, state := range facets {
+		if !state.facet.Hidden || !state.atDefault() {
+			parts = append(parts, state.summary())
+		}
 	}
 	return strings.Join(parts, "    ")
 }

@@ -13,10 +13,12 @@ const (
 )
 
 type boardSettings struct {
-	ProviderName string
-	CloneRoot    string
-	Order        []tier
-	AgentTiers   []tier
+	ProviderName  string
+	CloneRoot     string
+	Order         []tier
+	AgentTiers    []tier
+	Hidden        []string
+	HiddenFilters []string
 }
 
 var defaultAgentTiers = []tier{tierMyDrafts, tierMyAwaitingReview, tierMyReviewed}
@@ -31,12 +33,14 @@ func DefaultAgentTierNames() []string {
 
 func loadSettings(decodeSection SectionDecoder, resolvePath func(path string) (string, error)) (boardSettings, error) {
 	var section struct {
-		Provider     string    `toml:"provider"`
-		CloneRoot    string    `toml:"clone_root"`
-		Order        []string  `toml:"order"`
-		AgentTiers   *[]string `toml:"agent_tiers"`
-		Repositories any       `toml:"repositories"`
-		ReviewTeam   any       `toml:"review_team"`
+		Provider      string    `toml:"provider"`
+		CloneRoot     string    `toml:"clone_root"`
+		Order         []string  `toml:"order"`
+		AgentTiers    *[]string `toml:"agent_tiers"`
+		Hidden        []string  `toml:"hidden_columns"`
+		HiddenFilters []string  `toml:"hidden_filters"`
+		Repositories  any       `toml:"repositories"`
+		ReviewTeam    any       `toml:"review_team"`
 	}
 	if err := decodeSection(pluginName, &section); err != nil {
 		return boardSettings{}, err
@@ -62,7 +66,30 @@ func loadSettings(decodeSection SectionDecoder, resolvePath func(path string) (s
 			return boardSettings{}, err
 		}
 	}
-	return boardSettings{ProviderName: providerName, CloneRoot: cloneRoot, Order: order, AgentTiers: agentTiers}, nil
+	if err := checkColumnNames(section.Hidden); err != nil {
+		return boardSettings{}, err
+	}
+	if err := checkNames("hidden_filters", "filter", section.HiddenFilters, []string{repositoriesFacet, authorsFacet, labelsFacet}); err != nil {
+		return boardSettings{}, err
+	}
+	return boardSettings{ProviderName: providerName, CloneRoot: cloneRoot, Order: order, AgentTiers: agentTiers, Hidden: section.Hidden, HiddenFilters: section.HiddenFilters}, nil
+}
+
+func checkColumnNames(names []string) error {
+	var headers []string
+	for _, column := range (&pullRequestBoard{}).columns() {
+		headers = append(headers, column.Header)
+	}
+	return checkNames("hidden_columns", "column", names, headers)
+}
+
+func checkNames(key, noun string, names, known []string) error {
+	for _, name := range names {
+		if !slices.Contains(known, name) {
+			return fmt.Errorf("[%s] %s: %q is not a %s; the %ss are %s", pluginName, key, name, noun, noun, strings.Join(known, ", "))
+		}
+	}
+	return nil
 }
 
 func CheckTierNames(table, key string, names []string) error {

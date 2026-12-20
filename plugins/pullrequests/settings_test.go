@@ -169,3 +169,27 @@ func TestSettingsAgentTiersRejectAnUnknownNameListingTheValidOnes(t *testing.T) 
 		t.Fatalf("error = %v", err)
 	}
 }
+
+func TestSettingsHideTheNamedColumns(t *testing.T) {
+	const name = "Branch"
+	settings, err := settingsFrom(t, "[pull_requests]\nhidden_columns = [\""+name+"\"]\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, column := range (&pullRequestBoard{settings: settings}).columns() {
+		if column.Hidden != (column.Header == name) {
+			t.Errorf("column %q: hidden = %v", column.Header, column.Hidden)
+		}
+	}
+}
+
+func TestSettingsRejectHidingAnUnknownName(t *testing.T) {
+	for key, known := range map[string]string{"hidden_columns": "Review requested", "hidden_filters": "Authors"} {
+		_, err := settingsFrom(t, "[pull_requests]\n"+key+" = [\"nonsense\"]\n")
+
+		if err == nil || !strings.Contains(err.Error(), "[pull_requests] "+key) || !strings.Contains(err.Error(), known) {
+			t.Errorf("%s: error = %v", key, err)
+		}
+	}
+}

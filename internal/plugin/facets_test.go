@@ -551,3 +551,20 @@ func TestBoardRegistrationRefusesAFacetWithoutExactlyOneOfValueAndValues(t *test
 		})
 	}
 }
+
+func TestAHiddenFacetIsShownOnlyWhileItFiltersSomethingOut(t *testing.T) {
+	options := []FacetOption{{Value: "a", Label: "a"}, {Value: "b", Label: "b"}}
+	for name, single := range map[string]bool{"one choice": true, "several choices": false} {
+		t.Run(name, func(t *testing.T) {
+			state := newFacetState(Facet{Title: "Authors", Options: options, Single: single, Hidden: true})
+
+			before := facetSummary([]facetState{state})
+			state.choose("b")
+			after := facetSummary([]facetState{state})
+
+			if before != "" || !strings.Contains(after, "Authors: ") {
+				t.Fatalf("before = %q, after = %q", before, after)
+			}
+		})
+	}
+}

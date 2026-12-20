@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -286,5 +287,24 @@ func TestSelectionDataReadFromACommandWhileColumnValuesArriveIsSafe(t *testing.T
 
 	if seen != "before" {
 		t.Fatalf("the command read %v, expected the value the row had when it was selected", seen)
+	}
+}
+
+func TestHiddenColumnIsNotDrawnButItsCellCanStillBeRead(t *testing.T) {
+	rows := groceries()
+	board := groceryBoard(newRowSource(rows...))
+	hidden := &board.Columns[1]
+	hidden.Hidden = true
+	model := modelForBoard(t, board)
+
+	header := tableLines(model)[0]
+	drawn := model.current().cells()[0]
+	selection, _ := model.current().selection()
+
+	if strings.Contains(header, hidden.Header) || len(drawn) != len(board.Columns)-1 {
+		t.Fatalf("header = %q, cells = %v, expected no %q", header, drawn, hidden.Header)
+	}
+	if ui.PlainText(selection.Cell(hidden.Header)) == "" {
+		t.Fatalf("the cell of the hidden column %q cannot be read", hidden.Header)
 	}
 }

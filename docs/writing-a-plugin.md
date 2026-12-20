@@ -271,7 +271,8 @@ the key across refreshes, so a key that changes on every load makes the cursor j
 
 Each column has a `Header` and a `Cell` function that draws one row as styled segments. At
 most one column may be `Flexible`; it shrinks when the terminal is narrow. A column's
-`MaxWidth` caps how wide it is drawn, and longer cells end in `…`. A column with `Within` set to
+`MaxWidth` caps how wide it is drawn, and longer cells end in `…`. A `Hidden` column loads its data
+but is not drawn. A column with `Within` set to
 another column's header has no place of its own: its cell is drawn at the end of that column's
 cell, so a plugin can add a mark to a column it does not own, and its data is still read by its own
 header. A column with `Parents` draws nested rows: the function returns the key of each nested row's
