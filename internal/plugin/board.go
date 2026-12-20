@@ -46,6 +46,7 @@ type boardState struct {
 	notice         string
 	failure        string
 	running        int
+	pending        pendingRows
 	screen         Screen
 }
 
@@ -246,5 +247,5 @@ func (board *boardState) rowHeights(width int) []int {
 }
 
 func (board *boardState) table(width, selected, offset, rowCount int) string {
-	return renderTable(board.drawnColumns(), board.cells(), width, selected, offset, rowCount)
+	return renderTable(board.drawnColumns(), board.cells(), board.pendingAmongVisible(), width, selected, offset, rowCount)
 }

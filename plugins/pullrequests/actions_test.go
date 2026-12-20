@@ -7,6 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
+
 	"github.com/ghmeier/operator/internal/plugin/plugintest"
 )
 
@@ -339,4 +342,25 @@ func TestReloadFailureShowsTheErrorAndKeepsTheRow(t *testing.T) {
 		t.Fatalf("view:\n%s", view(model))
 	}
 	assertShown(t, model, provider, provider.pullRequest(1), provider.pullRequest(3))
+}
+
+func TestPullRequestBeingMergedOrInTheMergeQueueIsDrawnFaint(t *testing.T) {
+	original := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.ANSI)
+	t.Cleanup(func() { lipgloss.SetColorProfile(original) })
+	provider := newFakeProvider()
+	merging, queued := provider.pullRequest(1), provider.pullRequest(3)
+	provider.pullRequests[2].InMergeQueue = true
+	model := loadedBoardWith(t, provider)
+
+	press(t, model, "m", "m")
+	model.Update(plugintest.KeyMessage("y"))
+
+	for title, style := range map[string]string{merging.Title: "\x1b[7;2m", queued.Title: "\x1b[2m"} {
+		lines := strings.Split(model.View(), "\n")
+		index := slices.IndexFunc(lines, func(line string) bool { return strings.Contains(line, title) })
+		if index < 0 || !strings.HasPrefix(lines[index], style) {
+			t.Errorf("%q is not drawn faint:\n%q", title, lines)
+		}
+	}
 }

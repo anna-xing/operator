@@ -219,6 +219,7 @@ type Effect struct {
 	Command    func() error
 	Refresh    bool
 	RefreshRow Row
+	Pending    bool
 	After      tea.Cmd
 	Copy       string
 	Screen     Screen
@@ -289,6 +290,7 @@ type Board struct {
 	Reload          func(row Row) (Row, error)
 	Tail            bool
 	Section         func(row Row) int
+	Pending         func(row Row) bool
 	Changes         func(previous, current Row) []Event
 	Columns         []Column
 	Actions         []Action

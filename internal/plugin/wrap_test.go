@@ -126,7 +126,7 @@ func TestWrappedCellBreaksBetweenWordsAndOnlyBreaksAWordWiderThanTheColumn(t *te
 		{ui.PlainSegments(longWord)},
 	}
 
-	drawn := renderTable(columns, rows, minimumFlexibleWidth, -1, 0, 10)
+	drawn := renderTable(columns, rows, nil, minimumFlexibleWidth, -1, 0, 10)
 
 	var wordsDrawn []string
 	var longWordLines []string

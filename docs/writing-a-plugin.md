@@ -291,7 +291,8 @@ An action is a key and a `Run` function. `Run` does not do the work. It returns 
 line, `Command` runs on a background goroutine and a returned error shows as `Failed: ...`,
 `Confirm` asks a question first, `Choice` asks for one of a few keyed options and applies the
 effect that its `Pick` returns for the one chosen, `Refresh` reloads the board after the command
-succeeds, `After` starts a command once `Command` has succeeded, and `Screen` opens a view that
+succeeds, `Pending` draws the row in `RefreshRow` faint until the result of `Command` has loaded,
+`After` starts a command once `Command` has succeeded, and `Screen` opens a view that
 replaces the tab's boards. Every board's cells can be copied to the
 clipboard by double-clicking them, so a plugin needs no action for that. The host refuses keys
 it uses itself (for example `f`, `r`, `q`, `tab`, and the focus keys `left`, `right`, `h`, and
@@ -302,7 +303,8 @@ with that title and are drawn side by side, each with its own cursor and filters
 to the board with the focus. A board that needs fresher data than the rest can set
 `RefreshInterval` to reload on its own schedule instead of the configured `refresh_interval`, and
 `Busy` to say when the loaded rows have nothing in progress, so that it is only quick while there
-is something to watch. Each board schedules its next load when its previous one finishes, and a
+is something to watch. `Pending` says which rows are waiting for something to finish elsewhere, and they
+are drawn faint too. Each board schedules its next load when its previous one finishes, and a
 board in a tab that is not shown never reloads faster than the configured interval.
 
 Side by side panes share their row's width equally, or in proportion to `Weight` when boards set

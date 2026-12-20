@@ -202,6 +202,7 @@ func (board *pullRequestBoard) mergeNow(selection plugin.Selection) plugin.Effec
 		Notice:     pr.mergeNowNotice(),
 		Command:    board.afterMarkingReady(pr, true, func() error { return board.provider.Merge(pr) }),
 		RefreshRow: selection.Row,
+		Pending:    true,
 	}
 }
 

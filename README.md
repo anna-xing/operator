@@ -232,7 +232,8 @@ Board keys:
 
 Clicking a row selects it, and the mouse wheel moves the cursor. Columns whose values vary in
 length, such as branches, reviewers, and tags, are cut short. The State column is always shown whole: in a
-narrow window the other columns give way to it.
+narrow window the other columns give way to it. A pull request is gray while it is being merged
+and while it waits in the merge queue.
 
 Copying works the same way everywhere. Drag the mouse over lines of a screen (the diff, description,
 document, and run screens) to highlight them and copy them when you let go; the highlight stays

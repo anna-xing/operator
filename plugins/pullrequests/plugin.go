@@ -94,6 +94,7 @@ func (pullRequests *pullRequestsPlugin) Setup(host *plugin.Host) error {
 		Reload:  board.reload,
 		Restore: board.restoreRows,
 		Section: board.section(),
+		Pending: func(row plugin.Row) bool { return row.(Row).PullRequest.InMergeQueue },
 		Changes: pullRequestChanges,
 		Columns: board.columns(),
 		Actions: board.actions(),
