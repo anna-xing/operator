@@ -47,6 +47,7 @@ type Column struct {
 	Flexible bool
 	Wrap     bool
 	MaxWidth int
+	Hidden   bool
 	Cell     func(row Row, data any) []ui.Segment
 	Load     func(rows []Row) []Fetch
 	Restore  func(saved []byte) (map[string]any, error)
@@ -261,6 +262,8 @@ type Facet struct {
 	Selected        []string
 	CycleKey        string
 	GivenForThisRun bool
+	// Hidden leaves the facet out of the line above the board while it filters nothing beyond its default.
+	Hidden bool
 }
 
 func (board Board) displayTitle() string {

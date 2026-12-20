@@ -85,6 +85,8 @@ provider = "github"                # only "github" is supported; default "github
 clone_root = "~/git"               # default "~/git"; a clone lives at <clone_root>/<name>
 order = ["my_drafts", "my_awaiting_review", "my_reviewed", "review_requested", "others", "others_drafts"]   # default []
 agent_tiers = ["my_drafts", "my_awaiting_review", "my_reviewed"]   # the default; the tiers agents may change
+hidden_columns = ["Branch"]        # default []; columns the board does not draw
+hidden_filters = ["Labels"]        # default []; filters the line above the board leaves out until you change them in the menu (f)
 
 [github]                           # the settings of the provider named above
 repositories = ["acme/storefront", "acme/billing"]   # required; owners may differ

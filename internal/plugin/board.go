@@ -184,8 +184,12 @@ func (board *boardState) rowWithKey(key string) (Row, bool) {
 	return nil, false
 }
 
+func (column Column) drawn() bool {
+	return column.Within == "" && !column.Hidden
+}
+
 func (board *boardState) drawnColumns() []Column {
-	return slices.DeleteFunc(slices.Clone(board.spec.Columns), func(column Column) bool { return column.Within != "" })
+	return slices.DeleteFunc(slices.Clone(board.spec.Columns), func(column Column) bool { return !column.drawn() })
 }
 
 func joinedCell(columns []Column, columnIndex int, row Row, valueOf func(columnIndex int) any) []ui.Segment {
@@ -213,7 +217,7 @@ func (board *boardState) cells() [][][]ui.Segment {
 	}
 	for rowIndex, row := range board.visible {
 		for columnIndex, column := range board.spec.Columns {
-			if column.Within != "" {
+			if !column.drawn() {
 				continue
 			}
 			cell := joinedCell(board.spec.Columns, columnIndex, row, func(joinedIndex int) any {
