@@ -46,6 +46,8 @@ type Column struct {
 	Header   string
 	Flexible bool
 	Wrap     bool
+	MinWidth int
+	NeverCut bool
 	MaxWidth int
 	Hidden   bool
 	Cell     func(row Row, data any) []ui.Segment

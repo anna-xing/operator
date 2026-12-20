@@ -157,13 +157,13 @@ func (board *pullRequestBoard) columns() []plugin.Column {
 		{Header: linesHeader, Cell: func(_ plugin.Row, data any) []ui.Segment {
 			return lineCountCellSegments(data)
 		}, Load: board.loadLineCounts, Restore: plugin.RestoreValues[LineCount]},
-		{Header: StateColumn, Cell: func(row plugin.Row, data any) []ui.Segment {
+		{Header: StateColumn, NeverCut: true, Cell: func(row plugin.Row, data any) []ui.Segment {
 			return ui.PlainSegments(row.(Row).stateMarks(board.reviewTeam, data))
 		}, Load: board.loadCIStatuses, Changes: ciStateChanges, Restore: plugin.RestoreValues[CIStatus]},
 		{Header: "Labels", MaxWidth: 24, Cell: func(row plugin.Row, _ any) []ui.Segment {
 			return ui.PlainSegments(strings.Join(row.(Row).PullRequest.Labels, ", "))
 		}},
-		{Header: "Review requested", MaxWidth: 30, Cell: func(row plugin.Row, _ any) []ui.Segment {
+		{Header: "Review requested", MinWidth: 10, MaxWidth: 30, Cell: func(row plugin.Row, _ any) []ui.Segment {
 			return row.(Row).reviewSegments(board.reviewTeam)
 		}},
 		{Header: "Updated", Cell: func(row plugin.Row, _ any) []ui.Segment {
