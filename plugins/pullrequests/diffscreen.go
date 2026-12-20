@@ -611,6 +611,9 @@ func (screen *diffScreen) previousLineRow(from int) int {
 }
 
 func (screen *diffScreen) Update(message tea.Msg) (plugin.Screen, tea.Cmd) {
+	if keys := plugin.KeysTypedTogether(message); keys != nil {
+		return updateWithEachKey(screen, keys)
+	}
 	next, command := screen.update(message)
 	if next != nil {
 		screen.keepPositionVisible()

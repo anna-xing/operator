@@ -466,6 +466,13 @@ func (m *Model) keepCursorVisible() {
 }
 
 func (m *Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
+	if keys := m.cursorKeysTypedTogether(message); keys != nil {
+		commands := make([]tea.Cmd, len(keys))
+		for index, key := range keys {
+			_, commands[index] = m.Update(key)
+		}
+		return m, tea.Batch(commands...)
+	}
 	command := m.update(message)
 	m.keepCursorVisible()
 	return m, command
