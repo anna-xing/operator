@@ -9,14 +9,14 @@ import (
 	"github.com/ghmeier/operator/internal/plugin"
 )
 
-func messageAction(provider Provider, prefill func(row plugin.Row) string) plugin.Action {
+func messageAction(provider Provider, topicOf func(row plugin.Row) topic) plugin.Action {
 	return plugin.Action{
 		Key:     "c",
 		Label:   "message session",
 		Applies: hasSessions,
 		Run: func(selection plugin.Selection) plugin.Effect {
-			opening := prefill(selection.Row)
-			return withSession(sessionsOf(selection), "Message which session?", func(session Session) plugin.Effect {
+			opening := topicOf(selection.Row).opening
+			return withSession(sessionsOf(selection), "Message which session?", "Nothing sent", func(session Session) plugin.Effect {
 				return writeMessage(provider, selection, session, opening)
 			})
 		},
@@ -28,7 +28,7 @@ func sessionsOf(selection plugin.Selection) matchedSessions {
 	return sessions
 }
 
-func withSession(sessions matchedSessions, question string, next func(session Session) plugin.Effect) plugin.Effect {
+func withSession(sessions matchedSessions, question, cancelled string, next func(session Session) plugin.Effect) plugin.Effect {
 	if len(sessions) == 1 {
 		return next(sessions[0])
 	}
@@ -39,7 +39,7 @@ func withSession(sessions matchedSessions, question string, next func(session Se
 	return plugin.Effect{Choice: &plugin.Choice{
 		Question: question,
 		Options:  plugin.UnkeyedOptions(labels),
-		Cancel:   func() plugin.Effect { return plugin.Effect{Notice: "Nothing sent"} },
+		Cancel:   func() plugin.Effect { return plugin.Effect{Notice: cancelled} },
 		Pick: func(option string) plugin.Effect {
 			if index := slices.Index(labels, option); index >= 0 {
 				return next(sessions[index])
@@ -49,10 +49,11 @@ func withSession(sessions matchedSessions, question string, next func(session Se
 	}}
 }
 
-func sendMessage(provider Provider, session Session, text string) plugin.Effect {
+func sendMessage(provider Provider, selection plugin.Selection, session Session, text string) plugin.Effect {
 	return plugin.Effect{
 		Notice:  "Sending to " + session.Name + "…",
 		Command: func() error { return provider.Send(session, text) },
+		After:   selection.Run(plugin.Effect{Notice: "Sent to " + session.Name}),
 	}
 }
 
@@ -70,7 +71,7 @@ func writeMessage(provider Provider, selection plugin.Selection, session Session
 			if text == "" || text == strings.TrimSpace(opening) {
 				return selection.Run(plugin.Effect{Notice: "Nothing sent"})
 			}
-			return selection.Run(sendMessage(provider, session, text))
+			return selection.Run(sendMessage(provider, selection, session, text))
 		},
 	}}
 }

@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"strconv"
 	"time"
-
-	"github.com/ghmeier/operator/internal/shell"
 )
 
 type note struct {
@@ -27,19 +25,19 @@ type noteListing struct {
 	} `json:"entries"`
 }
 
-func notesIn(directory, doc string, limit int) ([]note, error) {
-	arguments := []string{"apl", "log"}
+func (checkout checkout) notes(doc string, limit int) ([]note, error) {
+	arguments := []string{"log"}
 	if doc != "" {
 		arguments = append(arguments, doc)
 	}
 	arguments = append(arguments, "--json", "-n", strconv.Itoa(limit))
-	output, err := shell.RunIn(directory, arguments...)
+	output, err := checkout.run(arguments...)
 	if err != nil {
 		return nil, err
 	}
 	var parsed noteListing
 	if err := json.Unmarshal(output, &parsed); err != nil {
-		return nil, fmt.Errorf("cannot read the output of apl log: %w", err)
+		return nil, fmt.Errorf("cannot read the output of %s log: %w", checkout.source.command[0], err)
 	}
 	notes := make([]note, len(parsed.Entries))
 	for index, entry := range parsed.Entries {

@@ -1,6 +1,10 @@
 package agentsessions
 
-import "github.com/ghmeier/operator/internal/registry"
+import (
+	"context"
+
+	"github.com/ghmeier/operator/internal/registry"
+)
 
 type Provider interface {
 	Sessions() ([]Session, error)
@@ -8,7 +12,19 @@ type Provider interface {
 	StartCommand(name, prompt string) []string
 }
 
+type chatProvider interface {
+	Watch(ctx context.Context, session Session, update func(ChatUpdate)) error
+}
+
+type toolServerReacher interface{ ReachesToolServer() bool }
+
+func reachesToolServer(provider Provider) bool {
+	reacher, says := provider.(toolServerReacher)
+	return !says || reacher.ReachesToolServer()
+}
+
 type ProviderSettings struct {
+	Command       []string
 	RelayModel    string
 	ToolServerURL string
 }

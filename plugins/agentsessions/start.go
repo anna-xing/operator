@@ -22,6 +22,7 @@ const startCooldown = 10 * time.Minute
 
 type sessionStarter struct {
 	provider      Provider
+	answersByTool bool
 	windowCommand []string
 	now           func() time.Time
 
@@ -134,7 +135,7 @@ func documentTarget(call plugin.ToolCall, repository, file string) (startTarget,
 		if row.Repository != repository || row.Doc.File != file {
 			continue
 		}
-		subject := fmt.Sprintf(".apl/%s in %s", file, repository)
+		subject := row.Location + " in " + repository
 		return startTarget{
 			checkout:     row.Checkout,
 			sessionName:  repository + "-" + strings.TrimSuffix(filepath.Base(file), ".md"),
@@ -211,7 +212,10 @@ func (starter *sessionStarter) start(target startTarget, prompt string) (any, er
 	if info, err := os.Stat(target.checkout); err != nil || !info.IsDir() {
 		return nil, fmt.Errorf("the checkout %s does not exist; no session was started", target.checkout)
 	}
-	fullPrompt := fmt.Sprintf("%s\n\nThis session was started by opr %s. %s", prompt, target.introduction, answerLine(target.sessionName))
+	fullPrompt := fmt.Sprintf("%s\n\nThis session was started by opr %s.", prompt, target.introduction)
+	if starter.answersByTool {
+		fullPrompt += " " + answerLine(target.sessionName)
+	}
 	commandLine := make([]string, 0, len(starter.windowCommand)+4)
 	for _, argument := range starter.windowCommand {
 		commandLine = append(commandLine, strings.ReplaceAll(argument, "{directory}", target.checkout))

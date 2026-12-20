@@ -97,11 +97,13 @@ ignored_statuses = ["approvals"]   # default []; commit statuses the CI marks le
 
 [agent_plans]                      # read only when "agent_plans" is in plugins
 repositories = ["~/git/storefront", "~/git/billing"]   # required; checkouts that contain a .apl directory
+# command = ["~/bin/agents", "docs"]   # a program that lists the documents in place of apl; default ["apl"]
 provider = "github"                # only "github" is supported; default "github"
 
 [agent_sessions]                   # read only when "agent_sessions" is in plugins; every key is optional
-provider = "claude"                # only "claude" is supported; default "claude"
-relay_model = "haiku"              # the model that relays a message to a session; default "haiku"
+provider = "claude"                # "claude" or "external"; default "claude"
+relay_model = "haiku"              # with "claude": the model that relays a message to a session; default "haiku"
+# command = ["~/bin/agents"]       # with "external": the program that lists sessions and sends messages; required
 # window_command = ["kitty", "@", "launch", "--type=tab", "--cwd={directory}", "/bin/zsh", "-lic", "exec \"$@\"", "zsh"]   # opens a window for start_session; default off
 
 [operator]                         # read only when "operator" is in plugins; needs [mcp] address
@@ -349,20 +351,61 @@ end of its Status column, and `c` messages that session, from the board or from 
 board or from the document. A comment written in the changes view can also be sent to a session working
 on the document.
 
+### Documents from another program
+
+If your plans do not live in `.apl`, set `command` to a program that lists them:
+
+```toml
+[agent_plans]
+repositories = ["~/git/storefront"]
+command = ["~/bin/agents", "docs"]
+```
+
+`opr` runs it in each of `repositories`, which then need no `.apl` directory, with the arguments it would
+give `apl`:
+
+| Arguments | What the program does |
+| --- | --- |
+| `ls --json` | Prints the repository's documents. |
+| `types --json` | Prints the statuses each type of document can have. |
+| `log <file> --json -n <count>` | Prints the newest notes about a document. |
+| `set <file> --status <status>` | Changes a document's status. |
+
+`ls` prints an object like this one. Each entry is what `apl` prints, plus `path`, where `opr`
+reads the text, `author`, and optionally `"pinned": true` in `meta`, which keeps the document first and marks it 📌:
+
+```json
+{"files": [{
+  "file": "plan/sign-in.md",
+  "path": "/home/alice/.cache/agents/sign-in.md",
+  "type": "plan",
+  "meta": {"title": "Plan the sign-in form", "status": "active", "tags": ["auth"], "updated": "2026-12-11", "author": "Sign-in agent"},
+  "links": [{"branch": "feature/sign-in", "commit": "4f2a9c1"}]
+}]}
+```
+
+`types` prints `{"types": [{"name": "plan", "statuses": ["draft", "active"]}]}`, and `log` prints
+`{"entries": [{"hash": "1", "date": "2026-12-11T09:00:00Z", "author": "Sign-in agent", "doc": "plan/sign-in.md", "text": "Started."}]}`.
+When the program exits with an error, `opr` shows what it printed to standard error.
+
 ## Agent sessions
 
 The `agent_sessions` plugin finds the live Claude Code sessions (the ones `claude agents` lists)
 that are working on each pull request, and sends them a message. It is off until you add
-`"agent_sessions"` to `plugins`, it needs `claude` on your `PATH` and logged in, and it adds to the
+`"agent_sessions"` to `plugins`, it needs `claude` on your `PATH` and logged in (or
+[a program of your own](#sessions-from-another-agent)), and it adds to the
 pull request board when `pull_requests` is on, and to the plans board when `agent_plans` is on.
 
-A pull request with one or more matching sessions gets a 🤖 at the end of its State column. A
+A pull request with one or more matching sessions gets a 🤖 at the end of its State column, followed by
+⚡ when the latest session is busy and ❗ when it is blocked, waiting for you. A
 session matches a pull request when it has mentioned the pull request's address (operator reads the last
 2 MiB of the session's transcript under `~/.claude/projects`), or when it is on the pull request's
 head branch in a checkout of the same repository. A session in a worktree counts as a session of the
 main checkout. On the plans board, a document is marked when a session in a checkout of the same
 repository has mentioned its `.apl` path; `c` there names the document, its file, its repository,
 and its status.
+
+Set `mark` to show something else in place of the 🤖. With `mark = ""`, only the ⚡ and ❗ are shown.
 
 `c` writes a message about the selected pull request in your editor, opened on a few lines naming
 the pull request, its address, and its branch, and sends what you save to the session. With several
@@ -402,6 +445,67 @@ first; use your own shell in place of `/bin/zsh`.
 The tool refuses a pull request outside `[pull_requests] agent_tiers`, a pull request that a live
 session already works on, and a second start for the same pull request within 10 minutes, because a
 new session takes a while to show in the list.
+
+### Sessions from another agent
+
+If your agents do not run in Claude Code, set `provider = "external"` and name a program that knows them:
+
+```toml
+[agent_sessions]
+provider = "external"
+command = ["~/bin/agents"]
+```
+
+`opr` adds one of these to the end of the command:
+
+| Arguments | What the program does |
+| --- | --- |
+| `list` | Prints the sessions as JSON. |
+| `send <id>` | Sends the message on its standard input to the session. |
+| `start <name> <prompt>` | Runs a new session in the window that `window_command` opened. Needed only when you set `window_command`. |
+| `watch <id>` | Prints the session's conversation as it happens, until `opr` stops it. Needed only when you set `chat`. |
+
+`list` prints an object like this one. Only `id` is required:
+
+```json
+{"sessions": [{
+  "id": "41",
+  "name": "Sign-in form",
+  "repository": "acme/storefront",
+  "branch": "feature/sign-in",
+  "status": "busy",
+  "last_active": "2026-11-25T09:00:00Z",
+  "pull_requests": [{"repository": "acme/storefront", "number": 1}],
+  "documents": [{"file": "plan/sign-in.md"}, {"repository": "acme/billing", "file": "plan/invoices.md"}],
+  "url": "https://agents.example.com/41",
+  "last_reply": {"text": "Rebased it. CI is green.", "at": "2026-11-25T08:59:00Z"}
+}]}
+```
+
+`status` is `idle`, `busy`, or `blocked`, and anything else counts as unknown. Every `repository` is
+`owner/name`, but a session's can be the name alone when the program only knows a local checkout. A document's
+`file` is its path within `.apl`, and it needs a `repository` only when that is not the session's. `url` is the
+session's page, which `s` on the pull request board and `o` on the plans board open.
+A `last_reply` that is newer than the start of `opr` becomes a `session_reply` event, once, the next time
+a board refreshes. A session matches a pull request it lists, or one on its `branch` in its `repository`. When the
+program exits with an error, `opr` shows what it printed to standard error. Messages do not ask the session
+to answer with the `reply` tool, because the session may run on another machine.
+
+Set `chat = true` to make `c` open a chat with the session in place of your editor. It shows the conversation
+as it happens, with what the agent is doing at the top. `enter` sends what you typed, `ctrl+e` writes a
+longer message in your editor, and `esc` goes back. From a pull request, the first message you type starts
+with `[PR #123]`, because one session can have several. `opr` runs `watch` only while the chat is open. It prints
+one JSON object per line, first for the recent messages and then for each new one:
+
+```json
+{"message": {"from": "you", "text": "Please rebase.", "at": "2026-11-25T09:00:00Z"}}
+{"status": "busy", "detail": "Resolving a conflict in the form"}
+{"message": {"from": "agent", "text": "Rebased it. CI is green.", "at": "2026-11-25T09:04:00Z"}}
+```
+
+A message is from `you`, the `agent`, or anyone else by name, such as `Parent agent`. The chat already
+shows what you send from it, and replaces that with the conversation's own copy when `watch` prints one. `detail` is optional. If
+`opr` is killed, nothing stops the program, so it should end by itself when its parent process is gone.
 
 ## Workflows
 

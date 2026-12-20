@@ -69,7 +69,8 @@ func (screen *documentScreen) Init() tea.Cmd {
 		return documentLoadedMessage{key: row.Key(), body: string(body), err: err}
 	}
 	loadNotes := func() tea.Msg {
-		notes, err := notesIn(row.Checkout, row.Doc.File, notesLimit)
+		documentCheckout, _ := screen.settings.checkoutNamed(row.Repository)
+		notes, err := documentCheckout.notes(row.Doc.File, notesLimit)
 		return notesLoadedMessage{key: row.Key(), notes: notes, err: err}
 	}
 	return tea.Batch(loadDocument, loadNotes)

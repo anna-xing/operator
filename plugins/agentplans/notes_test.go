@@ -15,7 +15,7 @@ func TestNotesInRunsAplLogForTheDocumentAndParsesTheEntries(t *testing.T) {
 	apl := installFakeApl(t, false)
 	apl.notes = cannedNotes
 
-	notes, err := notesIn("/checkout", "plan/2026-12-11-try.md", 50)
+	notes, err := aplCheckout("/checkout").notes("plan/2026-12-11-try.md", 50)
 
 	if err != nil {
 		t.Fatal(err)
@@ -42,7 +42,7 @@ func TestNotesInWithoutADocumentListsEveryDocumentsNotes(t *testing.T) {
 	apl := installFakeApl(t, false)
 	apl.notes = cannedNotes
 
-	if _, err := notesIn("/checkout", "", 20); err != nil {
+	if _, err := aplCheckout("/checkout").notes("", 20); err != nil {
 		t.Fatal(err)
 	}
 

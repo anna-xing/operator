@@ -40,6 +40,7 @@ internal/registry              the provider registry that each plugin with provi
 plugins/pullrequests           the pull request board, its diff and description screens, and the Provider interface
 plugins/pullrequests/github    the GitHub provider; the only package that runs gh
 plugins/pullrequests/pullrequeststest  a small fake provider for tests of plugins that extend the pull request board
+plugins/agentsessions/external the external provider: runs the configured program to list, message, and start sessions
 plugins/workflows              the workflow runs plugin: one board per configured section, its run screen, and the Provider interface
 plugins/workflows/github       the GitHub Actions provider; the only other package that runs gh
 plugins/events                 the events plugin: a board of the latest events that boards and plugins report
