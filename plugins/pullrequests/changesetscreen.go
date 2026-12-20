@@ -93,6 +93,9 @@ func (screen *changeSetScreen) currentPart() *diffScreen {
 }
 
 func (screen *changeSetScreen) Update(message tea.Msg) (plugin.Screen, tea.Cmd) {
+	if keys := plugin.KeysTypedTogether(message); keys != nil {
+		return updateWithEachKey(screen, keys)
+	}
 	switch message := message.(type) {
 	case tea.KeyMsg:
 		return screen.handleKey(message)
