@@ -362,7 +362,8 @@ on the document.
 
 ### Documents from another program
 
-If your plans do not live in `.apl`, set `command` to a program that lists them:
+If your plans do not live in `.apl`, set `command` to a program that lists them.
+[Connecting an agent](docs/connecting-an-agent.md) explains how to write one, with a working example.
 
 ```toml
 [agent_plans]
@@ -457,7 +458,8 @@ new session takes a while to show in the list.
 
 ### Sessions from another agent
 
-If your agents do not run in Claude Code, set `provider = "external"` and name a program that knows them:
+If your agents do not run in Claude Code, set `provider = "external"` and name a program that knows them.
+[Connecting an agent](docs/connecting-an-agent.md) explains how to write one, with a working example.
 
 ```toml
 [agent_sessions]
@@ -844,6 +846,9 @@ data source behind a plugin: the pull request plugin reads pull requests through
 [docs/writing-a-plugin.md](docs/writing-a-plugin.md) builds a small plugin step by step and
 covers writing a provider. Its example, `plugins/tickets`, ships disabled; add `"tickets"`
 to `plugins` to see it. `CLAUDE.md` describes the package layout and the conventions.
+
+To use an agent other than Claude Code, you do not need a plugin:
+[docs/connecting-an-agent.md](docs/connecting-an-agent.md) explains how to write a program that `opr` runs.
 
 ## Development
 
