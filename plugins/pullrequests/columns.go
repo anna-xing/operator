@@ -131,7 +131,7 @@ func (pr PullRequest) age() string {
 }
 
 func (board *pullRequestBoard) columns() []plugin.Column {
-	return []plugin.Column{
+	columns := []plugin.Column{
 		{Header: "Repo", MaxWidth: 20, Cell: func(row plugin.Row, _ any) []ui.Segment {
 			return ui.PlainSegments(row.(Row).PullRequest.Repository.Name)
 		}},
@@ -170,6 +170,10 @@ func (board *pullRequestBoard) columns() []plugin.Column {
 			return ui.PlainSegments(row.(Row).PullRequest.age())
 		}},
 	}
+	for index, column := range columns {
+		columns[index].Hidden = slices.Contains(board.settings.Hidden, column.Header)
+	}
+	return columns
 }
 
 func (board *pullRequestBoard) loadLineCounts(rows []plugin.Row) []plugin.Fetch {

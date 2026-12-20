@@ -345,6 +345,13 @@ clone_root = "~/git"
 # of them. An empty list lets agents change nothing. Widen it by adding tiers, such as "others".
 # agent_tiers = ["my_drafts", "my_awaiting_review", "my_reviewed"]
 
+# Columns the board does not draw, by the name in their header. Titles widen into the room they leave.
+# hidden_columns = ["Branch"]
+
+# Filters the line above the board leaves out: "Repositories", "Authors", or "Labels". They stay in the
+# filter menu (f), and one that you change there is shown until you change it back.
+# hidden_filters = ["Labels"]
+
 [github]
 # Required. Each entry is "owner/name"; the owners may differ.
 repositories = ["your-organization/your-repository"]

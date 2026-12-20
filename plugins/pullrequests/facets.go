@@ -2,6 +2,7 @@ package pullrequests
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/ghmeier/operator/internal/plugin"
@@ -12,6 +13,10 @@ const (
 	bots   = "bots"
 
 	noLabel = "no label"
+
+	repositoriesFacet = "Repositories"
+	authorsFacet      = "Authors"
+	labelsFacet       = "Labels"
 )
 
 func (board *pullRequestBoard) facets(selectedRepositories []string, showBots bool) []plugin.Facet {
@@ -23,16 +28,16 @@ func (board *pullRequestBoard) facets(selectedRepositories []string, showBots bo
 	if showBots {
 		selectedAuthors = bots
 	}
-	return []plugin.Facet{
+	facets := []plugin.Facet{
 		{
-			Title:           "Repositories",
+			Title:           repositoriesFacet,
 			Options:         repositoryOptions,
 			Selected:        selectedRepositories,
 			GivenForThisRun: len(selectedRepositories) > 0,
 			Value:           func(row plugin.Row) string { return row.(Row).PullRequest.Repository.FullName() },
 		},
 		{
-			Title:   "Authors",
+			Title:   authorsFacet,
 			Options: []plugin.FacetOption{{Value: people, Label: people}, {Value: bots, Label: bots}},
 			Value: func(row plugin.Row) string {
 				if row.(Row).PullRequest.IsBot {
@@ -46,7 +51,7 @@ func (board *pullRequestBoard) facets(selectedRepositories []string, showBots bo
 			GivenForThisRun: showBots,
 		},
 		{
-			Title:           "Labels",
+			Title:           labelsFacet,
 			OptionsFromRows: true,
 			Values: func(row plugin.Row) []string {
 				if labels := row.(Row).PullRequest.Labels; len(labels) > 0 {
@@ -56,6 +61,10 @@ func (board *pullRequestBoard) facets(selectedRepositories []string, showBots bo
 			},
 		},
 	}
+	for index := range facets {
+		facets[index].Hidden = slices.Contains(board.settings.HiddenFilters, facets[index].Title)
+	}
+	return facets
 }
 
 func resolveRepositories(available []Repository, values []string) ([]string, error) {
