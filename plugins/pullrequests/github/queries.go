@@ -170,7 +170,7 @@ func ciStateFrom(text string) pullrequests.CIState {
 	return pullrequests.CIStateNone
 }
 
-func (node pullRequestNode) pullRequest(source pullrequests.Repository) pullrequests.PullRequest {
+func (github *provider) pullRequestFrom(node pullRequestNode, source pullrequests.Repository) pullrequests.PullRequest {
 	result := pullrequests.PullRequest{
 		Repository:              source,
 		Number:                  node.Number,
@@ -183,12 +183,11 @@ func (node pullRequestNode) pullRequest(source pullrequests.Repository) pullrequ
 		HeadBranch:              node.HeadRefName,
 		BaseBranch:              node.BaseRefName,
 		HeadInAnotherRepository: node.IsCrossRepository,
-		// GitHub reports UNKNOWN while it is still working the answer out, which is not a conflict.
-		HasConflicts:   node.Mergeable == "CONFLICTING",
-		AutoMerge:      node.AutoMergeRequest != nil,
-		InMergeQueue:   node.IsInMergeQueue,
-		ReviewDecision: reviewDecisionFrom(node.ReviewDecision),
-		UpdatedAt:      node.UpdatedAt,
+		HasConflicts:            github.hasConflicts(node),
+		AutoMerge:               node.AutoMergeRequest != nil,
+		InMergeQueue:            node.IsInMergeQueue,
+		ReviewDecision:          reviewDecisionFrom(node.ReviewDecision),
+		UpdatedAt:               node.UpdatedAt,
 	}
 	for _, request := range node.ReviewRequests.Nodes {
 		reviewer := request.RequestedReviewer
@@ -205,6 +204,20 @@ func (node pullRequestNode) pullRequest(source pullrequests.Repository) pullrequ
 		result.Labels = append(result.Labels, label.Name)
 	}
 	return result
+}
+
+// GitHub reports UNKNOWN each time the base branch moves, until it has worked the answer out again, so the
+// last known answer stands until then.
+func (github *provider) hasConflicts(node pullRequestNode) bool {
+	github.mutex.Lock()
+	defer github.mutex.Unlock()
+	if node.Mergeable == "CONFLICTING" || node.Mergeable == "MERGEABLE" {
+		if github.conflicts == nil {
+			github.conflicts = map[string]bool{}
+		}
+		github.conflicts[node.URL] = node.Mergeable == "CONFLICTING"
+	}
+	return github.conflicts[node.URL]
 }
 
 func (github *provider) PullRequests() (pullRequests []pullrequests.PullRequest, viewer string, err error) {
@@ -237,7 +250,7 @@ func (github *provider) PullRequests() (pullRequests []pullrequests.PullRequest,
 		}
 		github.rememberOpenPullRequestCount(source, len(repositoryNode.PullRequests.Nodes))
 		for _, node := range repositoryNode.PullRequests.Nodes {
-			pullRequests = append(pullRequests, node.pullRequest(source))
+			pullRequests = append(pullRequests, github.pullRequestFrom(node, source))
 		}
 	}
 	sort.SliceStable(pullRequests, func(i, j int) bool {
@@ -268,7 +281,7 @@ func (github *provider) PullRequest(pr pullrequests.PullRequest) (pullrequests.P
 		return pullrequests.PullRequest{}, false, err
 	}
 	found := response.Data.Repository.PullRequest
-	current := found.pullRequest(pr.Repository)
+	current := github.pullRequestFrom(found.pullRequestNode, pr.Repository)
 	current.Merged = found.State == "MERGED"
 	return current, found.State == "OPEN", nil
 }

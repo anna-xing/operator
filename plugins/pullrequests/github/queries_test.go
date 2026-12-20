@@ -137,6 +137,28 @@ func TestPullRequestsHaveConflictsOnlyWhenGitHubReportsThemConflicting(t *testin
 	}
 }
 
+func TestAConflictStandsWhileGitHubWorksTheAnswerOutAgain(t *testing.T) {
+	mergeable := ""
+	stubShellWith(t, func([]string) ([]byte, error) {
+		return []byte(strings.Replace(cannedPullRequests, "CONFLICTING", mergeable, 1)), nil
+	})
+	provider := providerFor(storefront, partners)
+
+	for _, step := range []struct {
+		mergeable string
+		expected  bool
+	}{{"UNKNOWN", false}, {"CONFLICTING", true}, {"UNKNOWN", true}, {"MERGEABLE", false}, {"UNKNOWN", false}} {
+		mergeable = step.mergeable
+		pullRequests, _, err := provider.PullRequests()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := pullRequestNumbered(t, pullRequests, 1).HasConflicts; got != step.expected {
+			t.Fatalf("after %s: conflicts = %v", step.mergeable, got)
+		}
+	}
+}
+
 func TestPullRequestsMarkBotAuthorsAndNotPeople(t *testing.T) {
 	pullRequests, _, _ := loadCannedPullRequests(t)
 
