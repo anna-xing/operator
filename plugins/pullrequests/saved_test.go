@@ -31,7 +31,7 @@ func TestSavedColumnValuesAreRestoredToTheTypesTheColumnsDraw(t *testing.T) {
 	url := provider.pullRequest(1).URL
 	valuesByHeader := map[string]map[string]any{
 		linesHeader: {url: provider.lineCounts[url]},
-		StateColumn: {url: provider.ciStates[url]},
+		StateColumn: {url: CIStatus{State: provider.ciStates[url], ReadyToMerge: true}},
 	}
 
 	for _, column := range (&pullRequestBoard{}).columns() {

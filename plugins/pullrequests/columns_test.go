@@ -47,7 +47,7 @@ func TestStateMarksCoverEachState(t *testing.T) {
 	}
 
 	for expected, given := range cases {
-		if marks := rowFor(given.pr).stateMarks(testReviewTeam, given.ci); marks != expected {
+		if marks := rowFor(given.pr).stateMarks(testReviewTeam, CIStatus{State: given.ci}); marks != expected {
 			t.Errorf("state marks = %q, expected %q", marks, expected)
 		}
 	}

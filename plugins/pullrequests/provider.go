@@ -9,6 +9,7 @@ type Provider interface {
 	PullRequest(pullRequest PullRequest) (PullRequest, bool, error)
 	LineCounts(repository Repository) (map[string]LineCount, error)
 	CIStates(repository Repository) (map[string]CIState, error)
+	ReadyToMerge(repository Repository, pullRequests []PullRequest) (map[string]bool, error)
 	Timeline(repository Repository) ([]TimelineItem, error)
 	Diff(pullRequest PullRequest) (text string, headCommit string, err error)
 	ChangedFiles(pullRequest PullRequest) ([]string, error)

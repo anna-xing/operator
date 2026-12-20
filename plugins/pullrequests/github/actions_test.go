@@ -465,6 +465,10 @@ func TestEveryMethodReturnsTheFailureOfTheCommandItRan(t *testing.T) {
 		"PullRequest":  func(p *provider) error { _, _, err := p.PullRequest(pr); return err },
 		"LineCounts":   func(p *provider) error { _, err := p.LineCounts(storefront); return err },
 		"CIStates":     func(p *provider) error { _, err := p.CIStates(storefront); return err },
+		"ReadyToMerge": func(p *provider) error {
+			_, err := p.ReadyToMerge(storefront, []pullrequests.PullRequest{pr})
+			return err
+		},
 		"Diff":         func(p *provider) error { _, _, err := p.Diff(pr); return err },
 		"ChangedFiles": func(p *provider) error { _, err := p.ChangedFiles(pr); return err },
 		"Description":  func(p *provider) error { _, err := p.Description(pr); return err },

@@ -113,6 +113,7 @@ type fakeProvider struct {
 	pullRequests      []PullRequest
 	lineCounts        map[string]LineCount
 	ciStates          map[string]CIState
+	ready             map[string]bool
 	lineCountRequests map[string]int
 	ciStateRequests   map[string]int
 	memberRequests    map[string]int
@@ -309,6 +310,12 @@ func (fake *fakeProvider) CIStates(source Repository) (map[string]CIState, error
 		return nil, err
 	}
 	return fake.ciStates, nil
+}
+
+func (fake *fakeProvider) ReadyToMerge(Repository, []PullRequest) (map[string]bool, error) {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	return fake.ready, fake.failures["ReadyToMerge"]
 }
 
 func (fake *fakeProvider) Timeline(source Repository) ([]TimelineItem, error) {

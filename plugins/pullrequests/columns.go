@@ -43,7 +43,11 @@ func headerLabel(pr PullRequest, selection plugin.Selection) string {
 
 func (row Row) stateMarks(reviewTeam string, data any) string {
 	pr := row.PullRequest
+	status, loaded := data.(CIStatus)
 	var marks []string
+	if status.ReadyToMerge {
+		marks = append(marks, "🚢")
+	}
 	switch {
 	case pr.IsDraft:
 		marks = append(marks, "📝")
@@ -64,15 +68,14 @@ func (row Row) stateMarks(reviewTeam string, data any) string {
 	if pr.HasConflicts {
 		marks = append(marks, "💥")
 	}
-	state, loaded := data.(CIState)
 	switch {
 	case !loaded:
 		marks = append(marks, "…")
-	case state == CIStatePassing:
+	case status.State == CIStatePassing && !status.ReadyToMerge:
 		marks = append(marks, "🟢")
-	case state == CIStateFailing:
+	case status.State == CIStateFailing:
 		marks = append(marks, "🔴")
-	case state == CIStateRunning:
+	case status.State == CIStateRunning:
 		marks = append(marks, "🟡")
 	}
 	return strings.Join(marks, " ")
@@ -156,7 +159,7 @@ func (board *pullRequestBoard) columns() []plugin.Column {
 		}, Load: board.loadLineCounts, Restore: plugin.RestoreValues[LineCount]},
 		{Header: StateColumn, Cell: func(row plugin.Row, data any) []ui.Segment {
 			return ui.PlainSegments(row.(Row).stateMarks(board.reviewTeam, data))
-		}, Load: board.loadCIStates, Changes: ciStateChanges, Restore: plugin.RestoreValues[CIState]},
+		}, Load: board.loadCIStatuses, Changes: ciStateChanges, Restore: plugin.RestoreValues[CIStatus]},
 		{Header: "Labels", MaxWidth: 24, Cell: func(row plugin.Row, _ any) []ui.Segment {
 			return ui.PlainSegments(strings.Join(row.(Row).PullRequest.Labels, ", "))
 		}},
@@ -171,10 +174,6 @@ func (board *pullRequestBoard) columns() []plugin.Column {
 
 func (board *pullRequestBoard) loadLineCounts(rows []plugin.Row) []plugin.Fetch {
 	return fetchPerRepository(board.provider, rows, Provider.LineCounts)
-}
-
-func (board *pullRequestBoard) loadCIStates(rows []plugin.Row) []plugin.Fetch {
-	return fetchPerRepository(board.provider, rows, Provider.CIStates)
 }
 
 func fetchPerRepository[Value any](provider Provider, rows []plugin.Row, byURL func(Provider, Repository) (map[string]Value, error)) []plugin.Fetch {

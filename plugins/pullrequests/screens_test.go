@@ -34,7 +34,7 @@ func TestDiffHeaderNamesThePullRequestAndShowsItsStateMarksAndLoadedLineCount(t 
 	model := loadedBoardWith(t, provider)
 	press(t, model, "enter")
 
-	marks := rowFor(selected).stateMarks(testReviewTeam, provider.ciStates[selected.URL])
+	marks := rowFor(selected).stateMarks(testReviewTeam, CIStatus{State: provider.ciStates[selected.URL]})
 	header := strings.Split(view(model), "\n")[0]
 	if !strings.Contains(header, selected.Label()+"  "+marks+"  "+selected.Title) {
 		t.Fatalf("header %q should show %q between the label and the title", header, marks)

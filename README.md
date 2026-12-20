@@ -180,6 +180,7 @@ The State column uses these marks:
 | Mark | Meaning |
 | --- | --- |
 | 📝 | Draft |
+| 🚢 | Ready to merge into the default branch: GitHub reports nothing in the way. Shown in place of 🟢 |
 | ✅ | Approved |
 | ❌ | Changes requested |
 | ✋ | Someone else's pull request with a review requested from you or the team |
