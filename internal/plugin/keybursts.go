@@ -1,6 +1,11 @@
 package plugin
 
-import tea "github.com/charmbracelet/bubbletea"
+import (
+	"slices"
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+)
 
 // Bubble Tea delivers characters that arrive together, such as from a held key, as one message.
 func KeysTypedTogether(message tea.Msg) []tea.KeyMsg {
@@ -11,6 +16,15 @@ func KeysTypedTogether(message tea.Msg) []tea.KeyMsg {
 	keys := make([]tea.KeyMsg, len(burst.Runes))
 	for index, character := range burst.Runes {
 		keys[index] = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{character}}
+	}
+	return keys
+}
+
+func (m *Model) cursorKeysTypedTogether(message tea.Msg) []tea.KeyMsg {
+	keys := KeysTypedTogether(message)
+	onRows := m.mode == boardMode && len(m.shownScreens()) == 0 && m.current().screen == nil
+	if !onRows || slices.ContainsFunc(keys, func(key tea.KeyMsg) bool { return !strings.Contains("0123456789jk", key.String()) }) {
+		return nil
 	}
 	return keys
 }

@@ -123,11 +123,13 @@ type Model struct {
 	shutdowns       []func()
 	serving         bool
 	toolNotice      string
+	rowNumbers      bool
 	hiddenHelp      []string
+	typedRow        typedNumber
 }
 
 func (host *Host) Model() *Model {
-	model := &Model{refreshInterval: host.file.RefreshInterval, now: time.Now, width: 120, height: 30, textCommand: host.file.Editor.TextCommand, hiddenHelp: host.file.HiddenHelp, events: host.events, tools: newToolHub(host), shutdowns: host.shutdowns}
+	model := &Model{refreshInterval: host.file.RefreshInterval, now: time.Now, width: 120, height: 30, textCommand: host.file.Editor.TextCommand, rowNumbers: host.file.RowNumbers, hiddenHelp: host.file.HiddenHelp, events: host.events, tools: newToolHub(host), shutdowns: host.shutdowns}
 	for index, spec := range host.boards {
 		next := &boardState{
 			model:          model,
@@ -228,7 +230,7 @@ func (m *Model) handleTabKey(message tea.KeyMsg) (tea.Cmd, bool) {
 		return m.switchTab(-1), true
 	default:
 		number, err := strconv.Atoi(key)
-		if err != nil || len(key) != 1 || number < 1 || number > min(len(m.tabs), maxNumberedTabs) || screenTyping(m.visibleScreen()) {
+		if m.digitsGoToRows() || err != nil || len(key) != 1 || number < 1 || number > min(len(m.tabs), maxNumberedTabs) || screenTyping(m.visibleScreen()) {
 			return nil, false
 		}
 		return m.goToTab(number - 1), true
@@ -236,6 +238,7 @@ func (m *Model) handleTabKey(message tea.KeyMsg) (tea.Cmd, bool) {
 }
 
 func (m *Model) goToTab(next int) tea.Cmd {
+	m.typedRow = 0
 	if next == m.currentTab() {
 		return nil
 	}
@@ -466,6 +469,13 @@ func (m *Model) keepCursorVisible() {
 }
 
 func (m *Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
+	if keys := m.cursorKeysTypedTogether(message); keys != nil {
+		commands := make([]tea.Cmd, len(keys))
+		for index, key := range keys {
+			_, commands[index] = m.Update(key)
+		}
+		return m, tea.Batch(commands...)
+	}
 	command := m.update(message)
 	m.keepCursorVisible()
 	return m, command
@@ -719,6 +729,13 @@ func (m *Model) handleKey(key string) tea.Cmd {
 	}
 
 	board := m.current()
+	if m.digitsGoToRows() && m.typedRow.addDigit(key) {
+		return nil
+	}
+	if row := m.typedRow.take(); row > 0 && slices.Contains([]string{"up", "k", "down", "j"}, key) {
+		board.cursor = row - 1
+		return nil
+	}
 	switch key {
 	case "up", "k":
 		board.cursor--

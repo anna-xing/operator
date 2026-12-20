@@ -189,7 +189,11 @@ func (column Column) drawn() bool {
 }
 
 func (board *boardState) drawnColumns() []Column {
-	return slices.DeleteFunc(slices.Clone(board.spec.Columns), func(column Column) bool { return !column.drawn() })
+	columns := slices.DeleteFunc(slices.Clone(board.spec.Columns), func(column Column) bool { return !column.drawn() })
+	if board.model.rowNumbers {
+		columns = slices.Insert(columns, 0, Column{})
+	}
+	return columns
 }
 
 func joinedCell(columns []Column, columnIndex int, row Row, valueOf func(columnIndex int) any) []ui.Segment {
@@ -216,6 +220,9 @@ func (board *boardState) cells() [][][]ui.Segment {
 		}
 	}
 	for rowIndex, row := range board.visible {
+		if board.model.rowNumbers {
+			cells[rowIndex] = append(cells[rowIndex], rowNumberCell(rowIndex, len(board.visible)))
+		}
 		for columnIndex, column := range board.spec.Columns {
 			if !column.drawn() {
 				continue

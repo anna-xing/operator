@@ -73,6 +73,7 @@ path; it will not overwrite an existing file. The file is found at, in order: th
 plugins = ["pull_requests"]        # the plugins to enable, in order; default ["pull_requests"]
 refresh_interval = "3m"            # a Go duration, at least 1s; default 3m
 images = "auto"                    # "auto" or "off"; default "auto"
+row_numbers = false                # number the rows of every board; a number and then `j` or `k` goes to that row; default false
 hidden_help = ["o", "tab"]         # default []; keys the help line at the bottom leaves out, written as it shows them; they still work
 
 [editor]
@@ -224,8 +225,9 @@ Board keys:
 | `m` | Merge now (squash, after a confirmation, key `m`), or enable or disable auto-merge (squash, key `a`). A draft is marked ready for review first |
 | `a` | Review: approve (`a`), request changes (`r`), or comment (`c`), written in your editor. It submits the pending comments you have collected in the diff view, after a confirmation, and the help line shows how many are pending. On your own pull request only a comment review is offered |
 | `f` | Filter by repository, people or bots, and label (a pull request with none has "no label"): `j`/`k` move, `space` toggles, `1` to `9` toggle the first nine options, `b` switches people and bots |
+| `12j` or `12k` | Go to row 12, as numbered in the first column, when `row_numbers = true`. A number past the last row goes to the last row, and `esc` drops the number |
 | `tab` / `shift+tab` | Switch tabs, when plugins add more than one; the tab bar also stays on screen above a diff, a document, or a form, and each tab remembers what it has open |
-| `1` to `9` | Go to that tab, as numbered in the tab bar; a screen that is taking typed text gets digits itself, and `tab` still switches |
+| `1` to `9` | Go to that tab, as numbered in the tab bar; a screen that is taking typed text gets digits itself, and `tab` still switches. With `row_numbers`, they go to a tab only while a screen such as the diff is open |
 | `←` / `→` or `h` / `l` | Move between the boards that share a tab, such as the workflow sections |
 | `r` | Refresh (also on the configured interval, every 3 minutes by default) |
 | `q` | Quit |

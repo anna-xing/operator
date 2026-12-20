@@ -36,6 +36,9 @@ func (m *Model) statusLine(board *boardState) string {
 	if line, found := m.urgentStatus(board); found {
 		return line
 	}
+	if m.typedRow > 0 {
+		return m.typedRowStatus()
+	}
 	status := ui.DimStyle.Render("Loading…")
 	if !board.loadedAt.IsZero() || !board.restoredAt.IsZero() {
 		freshness := m.freshnessOf(board)
@@ -124,7 +127,7 @@ func (m *Model) tabBar() string {
 	tabs := make([]string, len(m.tabs))
 	for index, shown := range m.tabs {
 		number := ""
-		if index < maxNumberedTabs {
+		if index < maxNumberedTabs && !m.digitsGoToRows() {
 			number = strconv.Itoa(index+1) + " "
 		}
 		if index == m.currentTab() {

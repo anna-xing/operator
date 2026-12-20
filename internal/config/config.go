@@ -55,6 +55,7 @@ type File struct {
 	Editor          Editor
 	MCP             MCP
 	Images          string
+	RowNumbers      bool
 	HiddenHelp      []string
 	Directory       string
 
@@ -65,6 +66,7 @@ type rawFile struct {
 	Plugins         []string `toml:"plugins"`
 	RefreshInterval string   `toml:"refresh_interval"`
 	Images          string   `toml:"images"`
+	RowNumbers      bool     `toml:"row_numbers"`
 	HiddenHelp      []string `toml:"hidden_help"`
 	Editor          struct {
 		Name        string `toml:"name"`
@@ -266,6 +268,7 @@ func validate(raw rawFile) (*File, error) {
 	}
 	result := &File{
 		Images:          images,
+		RowNumbers:      raw.RowNumbers,
 		HiddenHelp:      raw.HiddenHelp,
 		MCP:             MCP{Address: raw.MCP.Address},
 		Plugins:         raw.Plugins,
@@ -307,6 +310,10 @@ refresh_interval = "3m"
 # every image as its alt text and address. Only images from GitHub attachments and local
 # documents are ever fetched. Default "auto".
 images = "auto"
+
+# Whether each row of a board starts with its number. Typing a number and then j or k goes to that
+# row, so digits switch tabs only while a screen such as the diff is open. Default false.
+row_numbers = false
 
 # Keys the help line at the bottom leaves out, written as it shows them. They still work.
 # hidden_help = ["o", "tab"]
